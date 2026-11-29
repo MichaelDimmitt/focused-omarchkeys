@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Print keyboard shortcuts embedded in a Qt Quick app binary.
+
+Qt 6 stores QML sources zstd-compressed inside the binary. This looks for the
+shortcut list Omarchy-style apps show in their shortcuts dialog
+({ key: "Ctrl+S", desc: "Save" }). If there is none, it falls back to bare
+Shortcut { sequence: ... } declarations, which have no descriptions.
+
+Usage: qt-app-shortcuts <binary>
+Output: "KEYS → description" lines. Exit 1 if nothing found.
+"""
+import re
+import sys
+
+try:
+    from compression import zstd
+
+    def decompress(blob):
+        return zstd.ZstdDecompressor().decompress(blob)
+except ImportError:
+    import subprocess
+
+    def decompress(blob):
+        return subprocess.run(["zstd", "-dcq"], input=blob, capture_output=True).stdout
+
+
+def key_text(key):
+    # Split on "+" only when another character follows, so "Ctrl++" -> ["Ctrl", "+"]
+    names = {"Ctrl": "CTRL", "Shift": "SHIFT", "Alt": "ALT", "Meta": "SUPER", "Super": "SUPER"}
+    return " + ".join(names.get(p.strip(), p.strip().upper()) for p in re.split(r"\+(?=.)", key))
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    data = open(sys.argv[1], "rb").read()
+    sources = []
+    for m in re.finditer(rb"\x28\xb5\x2f\xfd", data):
+        try:
+            text = decompress(data[m.start():m.start() + 1_000_000])
+        except Exception:
+            continue
+        if text and (b"Shortcut" in text or b"desc:" in text):
+            sources.append(text.decode("utf-8", "replace"))
+
+    rows = []
+    for src in sources:
+        for key, desc in re.findall(r'\{\s*key:\s*"([^"]+)"\s*,\s*desc:\s*"([^"]+)"\s*\}', src):
+            keys = " / ".join(key_text(k) for k in key.split(" / "))
+            rows.append(f"{keys:<32} → {desc}")
+    if not rows:
+        for src in sources:
+            for seq in re.findall(r'sequences?:\s*(\[[^\]]*\]|"[^"]+")', src):
+                keys = re.findall(r'"([^"]+)"', seq)
+                rows.append(f"{' / '.join(key_text(k) for k in keys):<32} → (no description)")
+
+    if not rows:
+        sys.exit(1)
+    print("\n".join(dict.fromkeys(rows)))
+
+
+main()

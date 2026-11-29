@@ -1,0 +1,31 @@
+#!/bin/bash
+# Symlink app-keybindings into place. Safe to re-run.
+#   ~/.local/bin/app-keybindings   -> bin/app-keybindings
+#   ~/.local/bin/qt-app-shortcuts  -> bin/qt-app-shortcuts
+#   ~/.config/app-keybindings      -> sheets/
+set -euo pipefail
+
+repo="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+
+link() {
+  local target="$1" dest="$2"
+  if [[ -e $dest && ! -L $dest ]]; then
+    mv "$dest" "$dest.bak.$(date +%s)"
+    echo "Backed up existing $dest"
+  fi
+  ln -sfn "$target" "$dest"
+  echo "$dest -> $target"
+}
+
+mkdir -p ~/.local/bin ~/.config
+link "$repo/bin/app-keybindings" ~/.local/bin/app-keybindings
+link "$repo/bin/qt-app-shortcuts" ~/.local/bin/qt-app-shortcuts
+link "$repo/sheets" ~/.config/app-keybindings
+
+if ! grep -q app-keybindings ~/.config/hypr/bindings.lua 2>/dev/null; then
+  cat <<'EOF'
+
+Add this to ~/.config/hypr/bindings.lua, then run: hyprctl reload && hyprctl configerrors
+  o.bind("SUPER + SHIFT + K", "App keybindings", "~/.local/bin/app-keybindings")
+EOF
+fi

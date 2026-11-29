@@ -1,0 +1,172 @@
+#!/bin/bash
+# Show keybindings for the app in the focused window, in an Omarchy search menu.
+#
+# Usage: app-keybindings [--print|-p] [--class <class>]
+#
+# Sources, first match wins (one source is used, they are not merged):
+#   1. ~/.config/app-keybindings/<window class>.txt  (lines like "CTRL + T → New tab")
+#   2. the app's live source:
+#      foot (and org.omarchy.agent): /etc/xdg/foot/foot.ini defaults + ~/.config/foot/foot.ini
+#      Chromium web apps (chrome-*):  ~/.config/app-keybindings/chromium.txt
+#      anything else:                 shortcut list compiled into its Qt binary (qt-app-shortcuts)
+#
+# Deferred: detecting tmux / herdr / nvim running inside a terminal.
+
+here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+sheets_dir="${APP_KEYBINDINGS_DIR:-$HOME/.config/app-keybindings}"
+print_only=false
+class=""
+
+while (($#)); do
+  case "$1" in
+    --print|-p) print_only=true ;;
+    --class) shift; class="$1" ;;
+    *) echo "Unknown argument: $1" >&2; exit 1 ;;
+  esac
+  shift
+done
+
+pid=""
+if [[ -z $class ]]; then
+  IFS=$'\t' read -r class pid < <(hyprctl activewindow -j 2>/dev/null | jq -r '[.class // "", (.pid // "" | tostring)] | @tsv')
+elif [[ $class != "" ]]; then
+  # --class given: use the first open window of that class, if any
+  pid=$(hyprctl clients -j 2>/dev/null | jq -r --arg c "$class" 'first(.[] | select(.class == $c) | .pid) // empty')
+fi
+
+# Turn foot's "Control+Shift+c" into "CTRL + SHIFT + C"
+foot_key_text() {
+  local key="$1" out="" part
+  IFS='+' read -ra parts <<<"$key"
+  for part in "${parts[@]}"; do
+    case "$part" in
+      Control) part=CTRL ;;
+      Mod1) part=ALT ;;
+      Mod4) part=SUPER ;;
+      Shift) part=SHIFT ;;
+      *) part=${part^^}; part=${part//_/ } ;;
+    esac
+    out+="${out:+ + }$part"
+  done
+  printf '%s' "$out"
+}
+
+foot_bindings() {
+  local defaults=/etc/xdg/foot/foot.ini
+  local user="${XDG_CONFIG_HOME:-$HOME/.config}/foot/foot.ini"
+  declare -A binds=()
+  local -a order=()
+  local section="" line name value file commented
+
+  for file in "$defaults" "$user"; do
+    [[ -f $file ]] || continue
+    section=""
+    while IFS= read -r line; do
+      if [[ $line =~ ^[[:space:]]*\[([a-z-]+)\] ]]; then
+        section="${BASH_REMATCH[1]}"
+        continue
+      fi
+      [[ $section == key-bindings || $section == search-bindings || $section == url-bindings ]] || continue
+
+      commented=false
+      # Defaults file documents every binding as a "# name=keys" comment
+      if [[ $file == "$defaults" && $line =~ ^\#[[:space:]]([a-z0-9-]+)=(.*)$ ]]; then
+        commented=true
+      elif [[ $line =~ ^([a-z0-9-]+)=(.*)$ ]]; then
+        :
+      else
+        continue
+      fi
+      [[ $file == "$defaults" && $commented == false ]] && continue
+
+      name="${BASH_REMATCH[1]}"
+      value="${BASH_REMATCH[2]}"
+      value="${value%%#*}"           # strip trailing comment
+      value="${value#\[*\] }"        # strip [command] prefix on pipe-* bindings
+      value="${value//\[*\]/}"
+      local id="$section/$name"
+      [[ -v binds[$id] ]] || order+=("$id")
+      binds[$id]="$value"
+    done <"$file"
+  done
+
+  local id keys key prefix label
+  for id in "${order[@]}"; do
+    keys="${binds[$id]}"
+    section="${id%%/*}"
+    name="${id#*/}"
+    label="${name//-/ }"
+    label="${label^}"
+    case "$section" in
+      search-bindings) prefix="SEARCH + " label="$label (in search mode)" ;;
+      url-bindings) prefix="URL MODE + " label="$label (in URL mode)" ;;
+      *) prefix="" ;;
+    esac
+    for key in $keys; do
+      [[ $key == none ]] && continue
+      printf '%-32s → %s\n' "$prefix$(foot_key_text "$key")" "$label"
+    done
+  done
+}
+
+sheet_for() {
+  local file="$sheets_dir/$1.txt"
+  [[ -f $file ]] || return 1
+  grep -v -E '^[[:space:]]*(#|$)' "$file"
+}
+
+if [[ -z $class ]]; then
+  notify-send "App keybindings" "No focused window"
+  exit 1
+fi
+
+title="$class"
+
+# 1. Your cheat sheet for this exact window class always wins
+records=$(sheet_for "$class")
+
+# 2. Otherwise the app's live source
+if [[ -z $records ]]; then
+  case "$class" in
+    foot|footclient|org.omarchy.agent)  # org.omarchy.agent is foot running Claude Code
+      title="foot"
+      records=$(foot_bindings)
+      ;;
+    chromium|Chromium|chrome-*)
+      # chrome-* covers Omarchy web apps, which run in Chromium app windows
+      title="Chromium"
+      records=$(sheet_for chromium)
+      ;;
+    *)
+      exe=""
+      [[ -n $pid ]] && exe=$(readlink -f "/proc/$pid/exe" 2>/dev/null)
+      [[ -z $exe ]] && exe=$(command -v "$class")
+      [[ -n $exe ]] && records=$("$here/qt-app-shortcuts" "$exe" 2>/dev/null)
+      ;;
+  esac
+fi
+
+if [[ -z $records ]]; then
+  msg="No keybindings found for the app with window class \"$class\". Add $sheets_dir/$class.txt"
+  if [[ $print_only == true ]]; then
+    echo "$msg" >&2
+  else
+    # Notifications can't be copied from, so put the text on the clipboard to paste to Claude
+    printf 'app-keybindings: %s (one "KEYS → description" per line, like chromium.txt)\n' "$msg" | wl-copy
+    notify-send "App keybindings" "$msg
+
+Copied to clipboard."
+  fi
+  exit 1
+fi
+
+if [[ $print_only == true ]]; then
+  printf '%s\n' "$records"
+  exit 0
+fi
+
+monitor_height=$(hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.focused == true) | .height' 2>/dev/null)
+[[ $monitor_height =~ ^[0-9]+$ ]] && ((monitor_height > 0)) || monitor_height=900
+
+printf '%s\n' "$records" |
+  omarchy-menu-select "$title keybindings" -- --width 800 --height $((monitor_height * 40 / 100)) >/dev/null || true

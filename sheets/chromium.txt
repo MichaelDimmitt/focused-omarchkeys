@@ -1,0 +1,39 @@
+# Chromium cheat sheet for app-keybindings (SUPER + SHIFT + K).
+# One binding per line: "KEYS → description". Lines starting with # are ignored.
+# Also used for Omarchy web apps (window class chrome-*).
+
+CTRL + TAB                       → Next tab
+CTRL + SHIFT + TAB               → Previous tab
+CTRL + PAGE DOWN                 → Next tab
+CTRL + PAGE UP                   → Previous tab
+CTRL + 1..8                      → Jump to tab 1..8
+CTRL + 9                         → Jump to last tab
+CTRL + SHIFT + A                 → Search open tabs
+CTRL + SHIFT + PAGE DOWN         → Move tab right
+CTRL + SHIFT + PAGE UP           → Move tab left
+CTRL + T                         → New tab
+CTRL + W                         → Close tab
+CTRL + SHIFT + T                 → Reopen last closed tab
+CTRL + N                         → New window
+CTRL + SHIFT + N                 → New incognito window
+CTRL + SHIFT + W                 → Close window
+CTRL + L                         → Focus address bar
+ALT + LEFT                       → Back
+ALT + RIGHT                      → Forward
+CTRL + F                         → Find on page
+CTRL + G                         → Find next
+CTRL + SHIFT + G                 → Find previous
+CTRL + R                         → Reload
+CTRL + SHIFT + R                 → Hard reload (skip cache)
+CTRL + D                         → Bookmark page
+CTRL + SHIFT + B                 → Toggle bookmarks bar
+CTRL + H                         → History
+CTRL + J                         → Downloads
+CTRL + PLUS                      → Zoom in
+CTRL + MINUS                     → Zoom out
+CTRL + 0                         → Reset zoom
+F11                              → Fullscreen
+CTRL + SHIFT + I                 → Developer tools
+CTRL + U                         → View page source
+SHIFT + ESC                      → Task manager
+ALT + TAB                        → (taken by Hyprland: switch windows, use CTRL + TAB for tabs)
