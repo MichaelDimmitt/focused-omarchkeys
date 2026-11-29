@@ -1,0 +1,117 @@
+# CLAUDE.md — omarchy-app-keybindings
+
+`super shift k` opens a searchable Omarchy menu listing the keybindings of the app in the focused
+window. The goal is to publish it as an **Omarchy plugin**. The work is planned as GitHub issues
+#1–#9 on this repo. Start with the handoff section below.
+
+This repo is **public**. Never commit secrets, the user's email, or personal config contents.
+
+## Handoff (2026-11-29)
+
+### Where things stand
+- Working prototype, used daily on the author's machine (Omarchy 4.5, Hyprland, foot, Chromium).
+- Moved here from the author's notes repo (`MichaelDimmitt/omarchy`, folder `app-keybindings/`,
+  history kept with `git subtree split`). That repo now only links here.
+- No plugin packaging exists yet: no `manifest.json`, no `setup`/`sync`/`bind` commands.
+- Background discussion: MichaelDimmitt/omarchy#1 (how the current lookup works, ranking of
+  keybinding sources, why not to read the hand-written `keybindings.md`). Its comment has the
+  ranking. That issue is still open; the author hasn't decided whether to close it.
+
+### Issues, and a suggested order
+1. **#1 Package as an Omarchy plugin.** Do this first: it decides the architecture (keep bash +
+   `omarchy-menu-select`, or rebuild the UI as a QML `panel`) and everything else builds on it.
+   Bring the options to the author before building; don't pick alone.
+2. **#2 Setup + dependency check + uninstall** and **#4 Change the keybinding + conflict check**.
+   `setup` calls `bind`, so do #4's `bind` with or before #2.
+3. **#3 sync** (scan and refresh). Note its design point: scanned results go in a separate
+   folder from hand-written sheets, or the saved copies would hide later app changes.
+4. **#7 User-ready README**, once the commands exist.
+5. **#8 Tests and CI** alongside any of the above.
+6. **#5 other terminals/browsers**, **#6 tmux/herdr/nvim inside a terminal**, **#9 translations**
+   are independent.
+
+### How the author works
+- Proposes → reviews → approves. Draft issue lists, designs and plugin decisions as bullets for
+  review **before** creating anything on GitHub or making a large change. Creating GitHub issues
+  without explicit approval was blocked once.
+- Wants things version controlled and pushed; commit to `main` here.
+- Prefers plain, short explanations; say what was tested and what wasn't.
+
+## Layout
+
+```
+bin/app-keybindings    bash: finds the focused app, picks one source, shows the menu (or --print)
+bin/qt-app-shortcuts   python: reads the shortcut list compiled into a Qt 6 binary
+sheets/chromium.txt    hand-written cheat sheet (Chromium can't list its own shortcuts)
+install                symlinks into place; to be replaced by `setup` (#2)
+README.md              current README, not yet user-ready (#7)
+```
+
+`install` creates:
+- `~/.local/bin/app-keybindings` → `bin/app-keybindings`
+- `~/.local/bin/qt-app-shortcuts` → `bin/qt-app-shortcuts`
+- `~/.config/app-keybindings` → `sheets/` (so sheets a user adds land in this repo)
+
+The keybinding itself is one line the author added by hand to `~/.config/hypr/bindings.lua`:
+`o.bind("SUPER + SHIFT + K", "App keybindings", "~/.local/bin/app-keybindings")`
+
+## How the lookup works today
+
+1. `hyprctl activewindow -j` gives the class and PID. `--class X` overrides the class and uses the
+   first open window of that class for the PID.
+2. One source is used, first match wins, never merged:
+   1. `~/.config/app-keybindings/<class>.txt`. Always wins, so it can override a live source.
+   2. Live source by class:
+      - `foot`, `footclient`, `org.omarchy.agent` (that one is foot running Claude Code):
+        `/etc/xdg/foot/foot.ini` defaults (documented there as `# name=keys` comments) with
+        `~/.config/foot/foot.ini` on top. Sections: key-bindings, search-bindings, url-bindings.
+      - `chromium`, `Chromium`, `chrome-*` (Omarchy web apps): `sheets/chromium.txt`.
+      - Anything else: `/proc/<pid>/exe` (or `command -v <class>`) → `qt-app-shortcuts`.
+   3. Nothing found: a notification, and the same text copied to the clipboard with `wl-copy`
+      (notifications can't be copied from).
+3. Output lines are `KEYS → description`, piped to `omarchy-menu-select "<title> keybindings"`,
+   the same way Omarchy's `omarchy-menu-tmux-keybindings` does it.
+
+## Things learned the hard way
+
+- **Qt 6 apps store QML zstd-compressed, not zlib.** Search the binary for the zstd magic
+  `28 b5 2f fd` and decompress. Omarchy's own Qt apps (omawrite; probably Hype, Monologue,
+  Omacut) have a shortcuts dialog with `{ key: "Ctrl+S", desc: "Save" }` entries; omawrite's is
+  `ShortcutsDialog.qml` (opened in-app with `Ctrl+/` or `F1`). The fallback is bare
+  `Shortcut { sequence(s): … }`, which has no descriptions. Split keys with `\+(?=.)` so `Ctrl++`
+  works.
+- **Python:** the machine has 3.14 with `compression.zstd`; the script falls back to the `zstd`
+  command. Run Python with `-I` when reading untrusted binaries.
+- **Omarchy plugins** (see the `omarchy` skill, its `plugins.md`, and
+  `/usr/share/omarchy/shell/plugins/README.md`; the `docs/omarchy-shell.md` that README links to is
+  missing on this install):
+  - `omarchy plugin add <git-url>` clones into `~/.config/omarchy/plugins/<id>/`, needs
+    `manifest.json` at the repo root (read `.id`), and runs **no install step**.
+  - Manifest `kinds`: `bar`, `bar-widget`, `menu`, `overlay`, `panel`, `service`. Manifests can't
+    declare Hyprland keybindings or put commands on PATH, hence `setup` (#2).
+  - Example manifests: `/usr/share/omarchy/shell/plugins/*/manifest.json`. Check with
+    `omarchy plugin validate <folder>`.
+  - QML plugins must follow the plugin safety rules (`Text.PlainText` for dynamic text),
+    `Style.duration()` for motion, and `i18n/` catalogs (#9).
+- **Never edit `/usr/share/omarchy/`** (package-owned). Reading it is fine.
+- **Hyprland config is Lua.** Binds: `o.bind(keys, description, command | {menu=…} | {panel=…})`,
+  `o.rebind`, `hl.unbind`. After any change run `hyprctl reload && hyprctl configerrors`.
+  To fire a command through Hyprland from a shell:
+  `hyprctl dispatch 'hl.dsp.exec_cmd("~/.local/bin/app-keybindings")'`. The old
+  `hyprctl dispatch exec …` form errors.
+- **`SUPER + SHIFT + K` is free** on stock Omarchy 4.5: not in
+  `/usr/share/omarchy/default/hypr/bindings/*.lua`. List all bindings with
+  `omarchy menu keybindings --print`.
+- **Testing the missing-sheet path overwrites the user's clipboard.** Don't run it without asking.
+
+## Testing
+
+```bash
+bash -n bin/app-keybindings
+app-keybindings -p --class foot                          # foot live source
+app-keybindings -p --class omawrite                      # Qt binary reader (23 shortcuts)
+app-keybindings -p --class chrome-chatgpt.com__-Default  # web app → chromium.txt
+app-keybindings -p --class org.omarchy.agent             # → foot
+printf 'CTRL + Q → test\n' > sheets/foot.txt && app-keybindings -p --class foot; rm sheets/foot.txt  # sheet wins
+hyprctl dispatch 'hl.dsp.exec_cmd("~/.local/bin/app-keybindings")'; sleep 1.5; pgrep -af omarchy-menu-select; omarchy menu close
+```
