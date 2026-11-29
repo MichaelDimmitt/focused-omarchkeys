@@ -20,6 +20,8 @@ This repo is **public**. Never commit secrets, the user's email, or personal con
    regenerate docs), and its comment ranks the keybinding sources and explains why the script
    checks cheat sheets first. #3 and #6 build on it. It's a design conversation, not a task:
    decisions from it go into #3/#6.
+   **Discussion #12** records the direction: plugin now, proposing it to Omarchy is a long-term
+   idea only. Keep bash + `omarchy-menu-select`; do a small #1, then #5/#6 before polish.
 1. **#1 Package as an Omarchy plugin.** Do this next: it decides the architecture (keep bash +
    `omarchy-menu-select`, or rebuild the UI as a QML `panel`) and everything else builds on it.
    Bring the options to the author before building; don't pick alone.
