@@ -13,12 +13,15 @@ This repo is **public**. Never commit secrets, the user's email, or personal con
 - Moved here from the author's notes repo (`MichaelDimmitt/omarchy`, folder `app-keybindings/`,
   history kept with `git subtree split`). That repo now only links here.
 - No plugin packaging exists yet: no `manifest.json`, no `setup`/`sync`/`bind` commands.
-- Background discussion: MichaelDimmitt/omarchy#1 (how the current lookup works, ranking of
-  keybinding sources, why not to read the hand-written `keybindings.md`). Its comment has the
-  ranking. That issue is still open; the author hasn't decided whether to close it.
-
 ### Issues, and a suggested order
-1. **#1 Package as an Omarchy plugin.** Do this first: it decides the architecture (keep bash +
+0. **#10 Current keybinding path, and proposed alternative. Top priority** (label
+   `priority: top`, pinned). Transferred from the notes repo, where it was MichaelDimmitt/omarchy#1.
+   It documents how the lookup works today, proposes making live sources the single source of
+   truth (snapshot them, regenerate docs), and its comment ranks the keybinding sources and
+   explains why the script checks cheat sheets first. Read it before anything else: #3 and #6
+   build on it. Ask the author what "done" means for it (likely: agree the source order and
+   design, then close it in favour of #3/#6).
+1. **#1 Package as an Omarchy plugin.** Do this next: it decides the architecture (keep bash +
    `omarchy-menu-select`, or rebuild the UI as a QML `panel`) and everything else builds on it.
    Bring the options to the author before building; don't pick alone.
 2. **#2 Setup + dependency check + uninstall** and **#4 Change the keybinding + conflict check**.
