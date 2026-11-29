@@ -14,13 +14,12 @@ This repo is **public**. Never commit secrets, the user's email, or personal con
   history kept with `git subtree split`). That repo now only links here.
 - No plugin packaging exists yet: no `manifest.json`, no `setup`/`sync`/`bind` commands.
 ### Issues, and a suggested order
-0. **#10 Current keybinding path, and proposed alternative. Top priority** (label
-   `priority: top`, pinned). Transferred from the notes repo, where it was MichaelDimmitt/omarchy#1.
-   It documents how the lookup works today, proposes making live sources the single source of
-   truth (snapshot them, regenerate docs), and its comment ranks the keybinding sources and
-   explains why the script checks cheat sheets first. Read it before anything else: #3 and #6
-   build on it. Ask the author what "done" means for it (likely: agree the source order and
-   design, then close it in favour of #3/#6).
+0. **Discussion #11 Current keybinding path, and proposed alternative. Read first.** Was issue
+   #10 (converted 2026-11-29; originally MichaelDimmitt/omarchy#1). It documents how the lookup
+   works today, proposes making live sources the single source of truth (snapshot them,
+   regenerate docs), and its comment ranks the keybinding sources and explains why the script
+   checks cheat sheets first. #3 and #6 build on it. It's a design conversation, not a task:
+   decisions from it go into #3/#6.
 1. **#1 Package as an Omarchy plugin.** Do this next: it decides the architecture (keep bash +
    `omarchy-menu-select`, or rebuild the UI as a QML `panel`) and everything else builds on it.
    Bring the options to the author before building; don't pick alone.
