@@ -252,7 +252,7 @@ remove` runs no hooks, so `uninstall` has to come first.
   (GTK 3 + WebKit, a web page), gliff (GTK 4, no shortcuts window; its README has one key in
   prose), Pinta (#34), Obsidian (#35). Moonlight's in-stream keys appear only in help
   sentences. Superwhisper's settings window (`com.superwhisper.settings`) is foot running a
-  TUI under its own class; with cliamp and disktree it's a follow-up to #6 (inside-foot
+  TUI under its own class; with cliamp and disktree it's #45 (inside-foot
   detection only runs for foot's own classes).
 - **Obsidian updates itself** into `~/.config/obsidian/obsidian-<version>.asar` on first
   launch and runs that, not `/usr/lib/obsidian/obsidian.asar` (seen once: after that update

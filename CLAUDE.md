@@ -42,8 +42,9 @@ How the code works (files, how each app's keys are found, test commands) is in
 ## What's next
 
 - #24 (every app), #1 (plugin) and #7 (README) are done. `app-darkmode` stays (#15).
-- Next: **#5** other terminals and browsers and **#6** apps inside a terminal; they decide if it's
-  useful on other people's machines (Discussion #12). **#9** is independent.
+- **#6** apps inside a terminal: PR #44. Next: **#45** terminal apps with their own window class.
+  **#5** other terminals decides if it's useful on other people's machines (Discussion #12).
+  **#9** is independent.
 - **#25** makes new apps' rows run when picked. **#8** CI deferred to the end, maybe never.
 
 ## Checks

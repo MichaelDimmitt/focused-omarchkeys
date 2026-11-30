@@ -81,7 +81,7 @@ One source is used per app, first match wins:
 - **Moonlight's streaming keys** (`Ctrl+Alt+Shift+Q` and others) only appear inside help
   sentences, so only its two window shortcuts show.
 - **Superwhisper**'s settings window, **cliamp**, **disktree**: terminal apps running in foot
-  under a window class of their own. Not read yet (a follow-up to #6).
+  under a window class of their own. Not read yet (#45).
 
 If nothing matches, a notification names the file to create and the same text is copied to the
 clipboard, since notifications can't be copied from.
