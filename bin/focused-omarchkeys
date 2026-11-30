@@ -4,10 +4,11 @@
 # Usage: focused-omarchkeys [--print|-p] [--class <class>]
 #
 # Sources, first match wins (one source is used, they are not merged):
-#   1. ~/.config/focused-omarchkeys/<window class>.txt  (lines like "CTRL + T → New tab")
+#   1. a cheat sheet <window class>.txt (lines like "CTRL + T → New tab"): yours in
+#      ~/.config/focused-omarchkeys/ first, then the one shipped in this repo's sheets/
 #   2. the app's live source:
 #      foot (and org.omarchy.agent): /etc/xdg/foot/foot.ini defaults + ~/.config/foot/foot.ini
-#      Chromium web apps (chrome-*):  ~/.config/focused-omarchkeys/chromium.txt
+#      Chromium web apps (chrome-*):  the chromium.txt cheat sheet
 #      mpv: /usr/share/doc/mpv/input.conf defaults + ~/.config/mpv/input.conf (shown only)
 #      imv: sheets/defaults/imv.txt (its built-in binds) + the [binds] of the config imv reads (shown only)
 #      omasnap: the key tables in its README (readme-shortcuts, shown only)
@@ -23,7 +24,8 @@
 # Deferred: detecting tmux / herdr / nvim running inside a terminal.
 
 here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
-sheets_dir="${FOCUSED_OMARCHKEYS_DIR:-$HOME/.config/focused-omarchkeys}"
+sheets_dir="${FOCUSED_OMARCHKEYS_DIR:-$HOME/.config/focused-omarchkeys}"  # yours; updates never touch it
+repo_sheets="$here/../sheets"  # shipped with focused-omarchkeys
 print_only=false
 class=""
 
@@ -393,9 +395,10 @@ send_keys() {
 }
 
 # A cheat sheet's rows, with the keys to send added (qt-app-shortcuts --sheet). If that
-# fails, the rows are still shown, just not runnable.
+# fails, the rows are still shown, just not runnable. Your sheet wins over the shipped one.
 sheet_for() {
   local file="$sheets_dir/$1.txt"
+  [[ -f $file ]] || file="$repo_sheets/$1.txt"
   [[ -f $file ]] || return 1
   "$here/qt-app-shortcuts" --sheet "$file" 2>/dev/null || grep -v -E '^[[:space:]]*(#|$)' "$file"
 }
