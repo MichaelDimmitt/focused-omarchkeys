@@ -31,6 +31,20 @@ One source is used per app, first match wins:
 If nothing matches, a notification names the file to create and the same text is copied to the
 clipboard, since notifications can't be copied from.
 
+## Words used here
+
+- **Qt** (said "cute"): a toolkit programmers use to build app windows: buttons, menus, text
+  boxes. It's a name, not an abbreviation: the "Q" was picked because its creators liked how
+  the letter looked, and the "t" stands for "toolkit". Omarchy's own apps (omawrite, and
+  probably Hype, Monologue and Omacut) are built with Qt 6, so they all store their shortcut
+  lists the same way, and `qt-app-shortcuts` can read any of them.
+- **QML**: the language Qt apps use to describe their windows. The shortcut lists are
+  written in it.
+- **Cheat sheet**: a hand-written text file listing an app's shortcuts, one
+  `KEYS → description` per line, for apps that can't list their own (like Chromium).
+- **🚫** at the end of a row: the menu only shows that shortcut. Picking it does nothing.
+  Picking any other row runs the shortcut in the app.
+
 ## Not done yet
 
 - Detecting tmux, herdr or nvim running inside a terminal (it shows foot's bindings).

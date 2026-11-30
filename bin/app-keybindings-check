@@ -147,6 +147,19 @@ fi
 
 sheets="$repo/sheets" rows "web app class chrome-* uses chromium.txt" 20 "CTRL + T " --class chrome-smoke-test
 
+# Sheet rows get keys to send (#17), checked without sending anything: a page key, the
+# CTRL + PLUS -> equal fallback, Shift alone, and rows that must stay shown-only
+printf '%s\n' 'CTRL + SHIFT + PAGE DOWN → a' 'CTRL + PLUS → b' 'SHIFT + ESC → c' \
+  'CTRL + 1..8 → d' 'ALT + TAB → (taken by Hyprland)' 'ESC → e' >"$empty/sheet-keys.txt"
+want=$'keys\tControl+Shift+Next\nkeys\tControl+plus Control+equal\nkeys\tShift+Escape\n\t\n\t\n\t'
+got=$("$here/qt-app-shortcuts" --sheet "$empty/sheet-keys.txt" 2>&1 | cut -f2-)
+if [[ $got == "$want" ]]; then
+  pass "sheet rows turn into the keys to send"
+else
+  fail "sheet rows turn into the keys to send" "$got"
+fi
+rm "$empty/sheet-keys.txt"
+
 printf 'CTRL + Q → smoke test\n' >"$empty/foot.txt"
 sheets="$empty" rows "a sheet wins over the live source" 1 "CTRL + Q → smoke test" --class foot
 rm "$empty/foot.txt"

@@ -7,8 +7,14 @@ shortcut list Omarchy-style apps show in their shortcuts dialog
 Shortcut { sequence: ... } declarations, which have no descriptions.
 
 Usage: qt-app-shortcuts <binary>
+       qt-app-shortcuts --sheet <file>
 Output: "KEYS → description<TAB>kind<TAB>keys to send" lines (see app-keybindings).
 kind is "keys" when the row can be sent to the app, else empty. Exit 1 if nothing found.
+
+--sheet reads a hand-written cheat sheet ("CTRL + SHIFT + PAGE DOWN → Move tab right")
+instead, and adds the keys to send using the same names and rules. Each row's text is
+printed unchanged. Rows with a key name it doesn't know, a range (CTRL + 1..8), or a
+description starting with "(taken by" can't be sent.
 """
 import re
 import sys
@@ -44,10 +50,11 @@ KEYSYMS = {"Enter": "Return", "Return": "Return", "Esc": "Escape", "Escape": "Es
            "Left": "Left", "Right": "Right", "Up": "Up", "Down": "Down"}
 
 
-def send_key(key):
+def send_key(key, shift_ok=False):
     """Qt "Ctrl+Shift+Z" -> "Control+Shift+z", or None if it shouldn't be sent:
     mouse (Scroll), SUPER (Hyprland's), or a bare key without Ctrl/Alt other than an
-    F-key (Enter, Escape: they only make sense inside a mode like Find)."""
+    F-key (Enter, Escape: they only make sense inside a mode like Find). With shift_ok
+    (sheets), Shift alone is enough: Chromium's SHIFT + ESC works anywhere."""
     *mods, name = [p.strip() for p in SPLIT.split(key)]
     if any(m not in MODS for m in mods):
         return None
@@ -60,18 +67,76 @@ def send_key(key):
         sym = KEYSYMS.get(name)
     if sym is None or "Mod4" in mods:
         return None
-    if not ({"Control", "Mod1"} & set(mods) or re.fullmatch(r"F\d{1,2}", sym)):
+    held = {"Control", "Mod1", "Shift"} if shift_ok else {"Control", "Mod1"}
+    if not (held & set(mods) or re.fullmatch(r"F\d{1,2}", sym)):
         return None
     return "+".join(mods + [sym])
 
 
+def with_fallbacks(sends):
+    """plus needs Shift to type, so Hyprland never finds it: try equal after it, the
+    same way foot's CTRL + PLUS runs as Control+equal."""
+    out = []
+    for k in sends:
+        out.append(k)
+        if k.endswith("+plus"):
+            out.append(k[:-len("plus")] + "equal")
+    return list(dict.fromkeys(out))
+
+
+# Sheet key names (display text, any case) to Qt names, for the ones KEYSYMS doesn't
+# already match case-insensitively
+SHEET_NAMES = {"CTRL": "Ctrl", "CONTROL": "Ctrl", "SHIFT": "Shift", "ALT": "Alt",
+               "SUPER": "Super", "META": "Meta", "PAGE DOWN": "PgDown",
+               "PAGE UP": "PgUp", "PLUS": "+", "MINUS": "-", "EQUAL": "=",
+               "SLASH": "/", "COMMA": ",", "PERIOD": ".", "SEMICOLON": ";"}
+QT_NAMES = {k.upper(): k for k in KEYSYMS}
+
+
+def sheet_key(text):
+    """Sheet "CTRL + SHIFT + PAGE DOWN" -> Qt "Ctrl+Shift+PgDown", or None if a part
+    isn't a known key name."""
+    parts = []
+    for part in re.split(r"\s+\+\s+", text.strip()):
+        up = re.sub(r"\s+", " ", part.upper())
+        if up in SHEET_NAMES:
+            parts.append(SHEET_NAMES[up])
+        elif up in QT_NAMES:
+            parts.append(QT_NAMES[up])
+        elif re.fullmatch(r"[A-Z0-9]|F\d{1,2}", up):
+            parts.append(up)
+        else:
+            return None
+    return "+".join(parts)
+
+
+def sheet_row(line):
+    keys, sep, desc = line.partition("→")
+    sends = []
+    if sep and not desc.strip().startswith("(taken by"):
+        qt = [sheet_key(k) for k in keys.split(" / ")]
+        sends = with_fallbacks([k for k in (send_key(q, shift_ok=True) for q in qt if q) if k])
+    return f"{line}\t{'keys' if sends else ''}\t{' '.join(sends)}"
+
+
+def sheet(path):
+    with open(path, encoding="utf-8") as f:
+        lines = [ln.rstrip("\n") for ln in f]
+    rows = [sheet_row(ln) for ln in lines if ln.strip() and not ln.lstrip().startswith("#")]
+    if not rows:
+        sys.exit(1)
+    print("\n".join(rows))
+
+
 def row(keys, desc):
-    sends = [k for k in map(send_key, keys) if k]
+    sends = with_fallbacks([k for k in map(send_key, keys) if k])
     text = " / ".join(key_text(k) for k in keys)
     return f"{text:<32} → {desc}\t{'keys' if sends else ''}\t{' '.join(sends)}"
 
 
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--sheet":
+        return sheet(sys.argv[2])
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     data = open(sys.argv[1], "rb").read()

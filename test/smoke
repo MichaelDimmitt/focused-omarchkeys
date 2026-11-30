@@ -40,6 +40,8 @@ if ((failed == 0)); then
 Not covered, check by hand with the real keyboard (wtype breaks key lookups):
   - super shift k in foot opens the menu; picking "CTRL + SHIFT + C → Clipboard copy" copies
   - super shift k in omawrite; picking "CTRL + S → Save" saves
+  - super shift k in Chromium; picking "CTRL + PLUS → Zoom in", then "CTRL + 0 → Reset zoom",
+    zooms in and back; a 🚫 row ("CTRL + 1..8") does nothing
 EOF
 fi
 exit "$failed"
