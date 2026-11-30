@@ -39,6 +39,7 @@ This is a **snapshot from Omarchy 4.5.0 (2026-11-22)** and will go stale. For th
 `super alt return` - open a terminal in tmux<br/>
 `ctrl space` - leader (`ctrl b` also works)<br/>
 `<leader> ?` - show tmux keybindings<br/>
+`super alt k` - search tmux keybindings<br/>
 `<leader> q` - reload config<br/>
 
 * panes (no leader needed)<br/>
@@ -74,6 +75,7 @@ This is a **snapshot from Omarchy 4.5.0 (2026-11-22)** and will go stale. For th
 `super ctrl return` - open a terminal in herdr<br/>
 `ctrl space` - leader<br/>
 `<leader> ?` - help, `<leader> s` - settings, `<leader> q` - reload config, `<leader> d` - detach<br/>
+`super ctrl k` - search herdr keybindings<br/>
 
 * workspaces<br/>
 `<leader> w` - workspace picker, `<leader> g` - goto<br/>
@@ -97,6 +99,8 @@ This is a **snapshot from Omarchy 4.5.0 (2026-11-22)** and will go stale. For th
 `ctrl v` - paste image to a remote session<br/>
 
 ## terminal commands (foot)
+`super return` - open a terminal (foot)<br/>
+`super shift k` - search foot's keybindings (this repo)<br/>
 `ctrl shift c` - copy (or `super c`)<br/>
 `ctrl shift v` - paste (or `super v`)<br/>
 `ctrl shift r` - search scrollback<br/>
@@ -107,7 +111,8 @@ This is a **snapshot from Omarchy 4.5.0 (2026-11-22)** and will go stale. For th
 `ctrl shift u` - unicode input<br/>
 
 ## chromium commands
-`super shift b` - open chromium. On linux, mac `command` becomes `ctrl`.
+`super shift b` - open chromium. On linux, mac `command` becomes `ctrl`.<br/>
+`super shift k` - search chromium's keybindings (this repo)<br/>
 * move between tabs<br/>
 `ctrl tab` / `ctrl shift tab` - next / previous tab<br/>
 `ctrl page down` / `ctrl page up` - next / previous tab (same thing)<br/>
@@ -128,6 +133,10 @@ This is a **snapshot from Omarchy 4.5.0 (2026-11-22)** and will go stale. For th
 `ctrl f` - find on page<br/>
 `ctrl r` - reload<br/>
 
+* web apps (they're chromium windows)<br/>
+`shift alt l` - copy url from a web app<br/>
+`shift alt d` - download video from a web app<br/>
+
 * gotcha<br/>
 `alt tab` is taken by hyprland (switches windows), so use `ctrl tab` for tabs.<br/>
 To move between chromium windows, use `alt tab` or `super arrow`.<br/>
@@ -137,6 +146,7 @@ To move between chromium windows, use `alt tab` or `super arrow`.<br/>
 `super space` - omarchy menu (launch anything, settings, install)<br/>
 `super alt space` - apps launcher<br/>
 `super k` - search all keybindings<br/>
+`super alt k` - search tmux keybindings, `super ctrl k` - search herdr keybindings<br/>
 `super shift k` - keybindings for the focused app (foot, chromium, omawrite, ...)<br/>
 `super escape` - system menu (lock, suspend, restart, shutdown)<br/>
 `super ctrl o` - toggle menu<br/>
