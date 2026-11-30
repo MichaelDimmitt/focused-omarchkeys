@@ -164,6 +164,8 @@ adds that bind to the foot and Chromium lists.
 
 ## Things learned the hard way
 
+- **Omarchy's menu can't wrap a row or show it in full on hover**, so the width is set from
+  the longest row (README, "Menu width").
 - **Qt 6 apps store QML zstd-compressed, not zlib.** Search the binary for the zstd magic
   `28 b5 2f fd` and decompress. Omarchy's own Qt apps each have a shortcuts window,
   each written differently: omawrite `{ key: "Ctrl+S", desc: "Save" }` (`ShortcutsDialog.qml`,
