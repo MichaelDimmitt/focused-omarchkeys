@@ -11,6 +11,9 @@ app-keybindings --print --class omawrite    # print instead of opening the menu
 hyprctl activewindow -j | jq -r .class      # find an app's window class
 ```
 
+For a printable cheat sheet of Omarchy's own keys (windows, workspaces, tmux, herdr, nvim,
+Chromium), see [docs/omarchy-keybindings.md](docs/omarchy-keybindings.md).
+
 ## Where the bindings come from
 
 One source is used per app, first match wins:
