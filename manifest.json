@@ -4,6 +4,7 @@
   "name": "Focused Omarchkeys",
   "version": "0.1.0",
   "author": "Michael Dimmitt",
+  "license": "MIT-0",
   "description": "SUPER + SHIFT + K: a searchable menu of the keybindings of the app in the focused window.",
   "kinds": ["service"],
   "entryPoints": { "service": "Service.qml" }
