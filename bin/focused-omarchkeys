@@ -421,6 +421,20 @@ foreground_of() {
   [[ ${fields[5]} =~ ^[1-9][0-9]*$ && -d /proc/${fields[5]} ]] && printf '%s' "${fields[5]}"
 }
 
+# A child of process $1 in the same process group (field 5 of /proc/<pid>/stat), or nothing
+group_child() {
+  local stat c pgrp
+  stat=$(<"/proc/$1/stat") 2>/dev/null || return 1
+  read -ra fields <<<"${stat##*) }"
+  pgrp=${fields[2]}
+  for c in $(pgrep -P "$1"); do
+    stat=$(<"/proc/$c/stat") 2>/dev/null || continue
+    read -ra fields <<<"${stat##*) }"
+    [[ ${fields[2]} == "$pgrp" ]] && { printf '%s' "$c"; return 0; }
+  done
+  return 1
+}
+
 # A process's arguments, one per array item. Sets $args.
 proc_args() {
   mapfile -d '' -t args <"/proc/$1/cmdline" 2>/dev/null
@@ -436,6 +450,13 @@ inside_apps() {
   p=$(foreground_of "$child") || return
   for ((depth = 0; depth < 6; depth++)); do
     name=$(<"/proc/$p/comm") 2>/dev/null || return
+    # "foot -e bash -c 'tmux attach'": a shell without job control keeps the terminal and
+    # runs tmux in its own process group, so look at its children in that group. (A
+    # background job of an interactive shell is in a group of its own, so it's skipped.)
+    case "$name" in
+      tmux*|herdr|nvim) ;;
+      *) p=$(group_child "$p") || return; continue ;;
+    esac
     case "$name" in
       tmux*)
         # The client's own -L/-S picks the server; its terminal names the client

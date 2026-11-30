@@ -297,7 +297,9 @@ if command -v tmux >/dev/null && command -v nvim >/dev/null && command -v script
   command -v omarchy-menu-tmux-keybindings >/dev/null; then
   tmux_check=(tmux -L "focused-omarchkeys-check-$$" -f /dev/null)
   "${tmux_check[@]}" new-session -d -s check 'nvim --clean -n -i NONE'
-  sleep 5 | script -qfec "${tmux_check[*]} attach -t check" /dev/null >/dev/null 2>&1 &
+  # "attach || true", like "foot -e bash -c 'tmux attach || tmux new'": the shell stays in
+  # front and tmux runs under it
+  sleep 5 | script -qfec "bash -c '${tmux_check[*]} attach -t check || true'" /dev/null >/dev/null 2>&1 &
   term=$!
   sleep 1
   rows "nvim's mappings, asked over its socket" 5 ":help Y-default" --class foot --pid "$term"

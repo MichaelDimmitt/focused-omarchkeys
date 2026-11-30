@@ -146,7 +146,11 @@ remove` runs no hooks, so `uninstall` has to come first.
         <client's tty> '#{pane_pid}'`, then that pane's foreground process.
       - `herdr`: `herdr [--session X] pane process-info --current` →
         `foreground_process_group_id`. (Its server can be under the client or not.)
-      - `nvim`: stop. Anything else: stop.
+      - `nvim`: stop.
+      - Anything else (a shell): its child in the same process group, if any, else stop.
+        `foot -e bash -c "tmux attach || tmux new"` keeps bash in front (no job control),
+        with tmux under it in bash's group. A background job of an interactive shell has a
+        group of its own, so it's skipped.
       Up to 6 layers. Rows: `<program>.txt` sheet, else tmux/herdr from Omarchy's
       `omarchy-menu-*-keybindings --print`, nvim from `nvim_bindings`. Innermost first; each
       outer layer's rows get ` (<name>)` added; the title becomes `nvim in tmux in foot`.
