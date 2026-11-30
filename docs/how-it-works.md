@@ -10,6 +10,9 @@ users need is in the README.
 bin/app-keybindings    bash: finds the focused app, picks one source, shows the menu (or --print)
 bin/qt-app-shortcuts   python: reads the shortcut list compiled into a Qt 6 binary; --sheet adds keys to sheet rows
 bin/gtk-app-shortcuts  python: reads a GTK app's shortcuts window from its binary (Nautilus, Evince); --missing lists items with no key
+bin/readme-shortcuts   python: reads "| Input | Action |" key tables under one heading of a README (omasnap)
+bin/libreoffice-shortcuts  python: reads LibreOffice's key settings (*.xcd) and the user's registrymodifications.xcu
+bin/app-keybindings-demo  bash: opens every installed app this covers on one empty workspace; --close closes only those windows
 bin/app-darkmode       bash: dark/light toggle for the focused app (foot, Chromium); off by default (#14)
 bin/app-keybindings-check  bash: checks everything we rely on still works; --report for after updates
 test/smoke             bash: developer checks (bash -n, shellcheck) + app-keybindings-check
@@ -63,11 +66,38 @@ adds that bind to the foot and Chromium lists.
         A `#` line right above a bind describes it. `suppress_default_binds = true` → only
         the config's binds. `gg` → `G G` (author's choice: vim's style, in our capitals),
         `<bracketleft>` → `[`. All rows 🚫.
+      - `omasnap` (#24): `readme-shortcuts /usr/share/doc/omasnap/README.md Controls`.
+        The binary is Qt Widgets (no QML); its strings are tooltip fragments, not a list.
+        Only backticked keys count, one row per key: cells split on `, ` and ` · ` into
+        inputs, each input on ` / ` into keys that share the words after the last one
+        (`` `X` / `Super+W` while focused``). `` `Shift`+wheel `` → `SHIFT + SCROLL`;
+        `` `1`–`8` `` → `1–8`; text in brackets in the cell is dropped. Description: up to
+        the first `;` or `. ` outside brackets (author's choice), then `(<### heading>,
+        <words>)`. All rows 🚫.
+      - `libreoffice-*` (#24): `libreoffice-shortcuts <writer|calc|…>`. Every LibreOffice
+        app is `soffice.bin`; the registry folder is found next to it
+        (`<prefix>/program/soffice.bin` → `<prefix>/share/registry`). Keys:
+        `Accelerators/{Primary,Secondary}Keys/{Global,Modules/<module>}` in `main.xcd`,
+        node names like `PAGEDOWN_SHIFT_MOD1` (MOD1 Ctrl, MOD2 Alt, shown CTRL, ALT, SHIFT
+        as LibreOffice's help writes them). Global first, then the module's; a module key
+        replaces the global one, an empty command removes it. The class → module table
+        (`writer` → `com.sun.star.text.TextDocument`) is LibreOffice's fixed naming, not
+        keys. Labels: the module's command set from `Setup/Factories/<module>/
+        ooSetupFactoryCommandConfigRef` (`WriterCommands`), then `GenericCommands`, then any;
+        `~` and a trailing `...` removed. A command with arguments
+        (`.uno:StyleApply?Style:string=Heading 1&…`) uses the full command's label if there
+        is one, else the plain command's plus its first argument in brackets. Other schemes
+        (`vnd.sun.star.findbar:FocusToFindbar`) without a label: the name split into words.
+        The user's `~/.config/libreoffice/4/user/registrymodifications.xcu` `<item
+        oor:path="/org.openoffice.Office.Accelerators/…">` nodes go on top (`oor:op="remove"`
+        removes). All rows 🚫. The menu title is the `.desktop` `Name=`.
       - Anything else: `/proc/<pid>/exe` (or `command -v <class>`) → `qt-app-shortcuts`.
         It reads the list from the app's own shortcuts window (omawrite `{ key, desc }`,
         Omacut `{ keys, action }`, Hype/Monologue/signed nested `[["Ctrl+N", "New"], …]`).
         A row's key runs only if the app declares it in a `Shortcut { sequence(s): … }`
-        (`StandardKey.Open` etc. mapped to Linux keys). Shorthand like `Ctrl+Up / Down` or
+        (`StandardKey.Open` etc. mapped to Linux keys). A leftover is named after a
+        tooltip `qsTr("Help") + (helpShortcut.nativeText …)` when its `Shortcut` has
+        `id: helpShortcut` (Moonlight), else after `onActivated`. Shorthand like `Ctrl+Up / Down` or
         `Alt ← / →` carries the modifier when the app declares that combination. Declared
         shortcuts the list leaves out are added after it, named from `onActivated`
         (`backend.redo()` → "Redo"); omacalc has no list, so all of its rows are. omawrite's
@@ -171,6 +201,22 @@ adds that bind to the foot and Chromium lists.
   `--gapplication-service`), so it can't be closed by PID. Focus it, check
   `hyprctl activewindow -j` shows your window's title, then `hyprctl dispatch 'hl.dsp.window.close()'`.
 
+- **Not found, on purpose (#24 group 4):** LocalSend (Flutter: nothing readable), Aether
+  (GTK 3 + WebKit, a web page), gliff (GTK 4, no shortcuts window; its README has one key in
+  prose), Pinta (#34), Obsidian (#35). Moonlight's in-stream keys appear only in help
+  sentences. Superwhisper's settings window (`com.superwhisper.settings`) is foot running a
+  TUI, so it's #6.
+- **Obsidian updates itself** into `~/.config/obsidian/obsidian-<version>.asar` on first
+  launch and runs that, not `/usr/lib/obsidian/obsidian.asar` (seen once: after that update
+  it exited without a window).
+- **Opening LibreOffice once creates `~/.config/libreoffice/`**, and its first window comes
+  with a `soffice`-class "Welcome"/"Tip of the Day" dialog.
+- **Opening a window on another workspace:** `hl.dsp.exec_cmd("cmd", { workspace = "N
+  silent" })`. Apps that join a running process (Chromium, Nautilus) ignore it, so the demo
+  moves them: `hl.dsp.window.move({ workspace = "N", follow = false, window =
+  "address:0x…" })`. Close one window: `hl.dsp.window.close({ window = "address:0x…" })`.
+  Hype and signed need `hype open` / `signed open` to open a window.
+
 ## Testing
 
 `test/smoke` runs everything below that's safe to automate. `app-keybindings-check
@@ -191,6 +237,10 @@ app-keybindings -p --class mpv                           # mpv defaults + your i
 app-keybindings -p --class imv                           # imv built-ins + ~/.config/imv/config (35 rows)
 app-keybindings -p --class org.gnome.Nautilus              # Files: shortcuts window + sheets/defaults/nautilus.txt (62 rows)
 app-keybindings -p --class org.gnome.Evince                # Document Viewer: shortcuts window + key table (76 rows)
+app-keybindings -p --class com.moonlight_stream.Moonlight  # tooltip names (2 rows)
+app-keybindings -p --class omasnap                         # README tables (70 rows)
+app-keybindings -p --class libreoffice-writer              # LibreOffice settings (178 rows; calc 155)
+bin/app-keybindings-demo; bin/app-keybindings-demo --close # every app on one workspace, with row counts
 printf 'CTRL + Q → test\n' > sheets/foot.txt && app-keybindings -p --class foot; rm sheets/foot.txt  # sheet wins
 hyprctl dispatch 'hl.dsp.exec_cmd("~/.local/bin/app-keybindings")'; sleep 1.5; pgrep -af omarchy-menu-select; omarchy menu close
 ```

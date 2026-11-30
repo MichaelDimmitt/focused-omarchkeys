@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""Print LibreOffice's keyboard shortcuts for one of its apps, from the XML settings
+LibreOffice installs, with the user's own changes on top.
+
+Usage: libreoffice-shortcuts <app> [--registry <dir>] [--user <file>]
+<app> is the end of the window class: writer, calc, impress, draw, math, startcenter, base.
+--registry: LibreOffice's settings folder (default /usr/lib/libreoffice/share/registry).
+--user: the user's changes (default ~/.config/libreoffice/4/user/registrymodifications.xcu).
+Output: "KEYS → description<TAB><TAB>" lines (shown only, see app-keybindings). Exit 1 if
+nothing found.
+
+Keys are in the Accelerators settings (main.xcd): PrimaryKeys and SecondaryKeys, each with
+Global keys and per-module ones. A module's key replaces the global one; an empty command
+removes it. Key names look like "PAGEDOWN_SHIFT_MOD1" (MOD1 is Ctrl, MOD2 is Alt).
+Descriptions are the commands' menu labels (".uno:SelectAll" -> "Select All"), from the
+command set the module's Setup entry names (ooSetupFactoryCommandConfigRef), else
+GenericCommands.
+"""
+import glob
+import os
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+OOR = "{http://openoffice.org/2001/registry}"
+NAME, OP, PATH = OOR + "name", OOR + "op", OOR + "path"
+# The window class's app name to LibreOffice's module name (fixed by LibreOffice)
+MODULES = {"writer": "com.sun.star.text.TextDocument",
+           "calc": "com.sun.star.sheet.SpreadsheetDocument",
+           "impress": "com.sun.star.presentation.PresentationDocument",
+           "draw": "com.sun.star.drawing.DrawingDocument",
+           "math": "com.sun.star.formula.FormulaProperties",
+           "startcenter": "com.sun.star.frame.StartModule",
+           "base": "com.sun.star.sdb.OfficeDatabaseDocument"}
+# LibreOffice's key names to our display names; other names are shown as they are
+KEYS = {"PAGEDOWN": "PAGE DOWN", "PAGEUP": "PAGE UP", "RETURN": "ENTER",
+        "BRACKETLEFT": "[", "BRACKETRIGHT": "]", "COLON": ":", "COMMA": ",", "POINT": ".",
+        "SEMICOLON": ";", "NUMBERSIGN": "#", "QUOTELEFT": "`", "QUOTERIGHT": "'",
+        "ADD": "+", "SUBTRACT": "-", "MULTIPLY": "*", "DIVIDE": "/", "EQUAL": "=",
+        "LESS": "<", "GREATER": ">", "TILDE": "~"}
+MODS = [("MOD1", "CTRL"), ("MOD2", "ALT"), ("SHIFT", "SHIFT")]
+
+
+def key_text(name):
+    key, *mods = name.split("_")
+    return " + ".join([text for mod, text in MODS if mod in mods] + [KEYS.get(key, key)])
+
+
+def value(prop):
+    """A prop's value: the en-US one if there are several languages, else the first."""
+    values = prop.findall("value")
+    for v in values:
+        if v.get("{http://www.w3.org/XML/1998/namespace}lang") in (None, "en-US"):
+            return v.text or ""
+    return values[0].text or "" if values else ""
+
+
+def key_nodes(node):
+    """A set of key nodes -> {key name: command, or None if removed}."""
+    out = {}
+    for key in node.findall("node"):
+        if key.get(OP) == "remove":
+            out[key.get(NAME)] = None
+            continue
+        for prop in key.findall("prop"):
+            if prop.get(NAME) == "Command":
+                out[key.get(NAME)] = value(prop) or None
+    return out
+
+
+class Settings:
+    def __init__(self):
+        self.keys = []      # (Primary|Secondary, Global|module, {key: command})
+        self.labels = {}    # command set -> {command: label}
+        self.sets = {}      # module -> its command set
+
+    def component(self, name, node):
+        if name == "Accelerators":
+            for kind in node.findall("node"):  # PrimaryKeys, SecondaryKeys
+                for scope in kind.findall("node"):  # Global, Modules
+                    if scope.get(NAME) == "Global":
+                        self.keys.append((kind.get(NAME), "Global", key_nodes(scope)))
+                    else:
+                        for module in scope.findall("node"):
+                            self.keys.append((kind.get(NAME), module.get(NAME), key_nodes(module)))
+        elif name.endswith("Commands"):
+            labels = self.labels.setdefault(name, {})
+            for cmd in node.iter("node"):
+                for prop in cmd.findall("prop"):
+                    if prop.get(NAME) == "Label" and cmd.get(NAME, "").startswith(".uno:"):
+                        labels[cmd.get(NAME)] = value(prop)
+        elif name == "Setup":
+            for factory in node.iter("node"):
+                for prop in factory.findall("prop"):
+                    if prop.get(NAME) == "ooSetupFactoryCommandConfigRef":
+                        self.sets[factory.get(NAME)] = value(prop)
+
+    def read_xcd(self, path):
+        root = ET.parse(path).getroot()
+        for data in root.iter(OOR + "component-data"):
+            self.component(data.get(NAME), data)
+
+    def read_user(self, path):
+        """registrymodifications.xcu: <item oor:path="/org.openoffice.Office.Accelerators/
+        PrimaryKeys/Modules/org.openoffice.Office.Accelerators:Module['<module>']"> holding
+        the changed key nodes."""
+        root = ET.parse(path).getroot()
+        for item in root.iter("item"):
+            m = re.fullmatch(r"/org\.openoffice\.Office\.Accelerators/(\w+)/"
+                             r"(?:Global|Modules/[^']*'([^']+)'\])", item.get(PATH, ""))
+            if m:
+                self.keys.append((m.group(1), m.group(2) or "Global", key_nodes(item)))
+
+
+def label(settings, module, cmd):
+    """".uno:StyleApply?Style:string=Heading 1&..." -> "Apply Style (Heading 1)"."""
+    base, _, args = cmd.partition("?")
+    sets = [settings.sets.get(module), "GenericCommands"] + sorted(settings.labels)
+    found = [(c, settings.labels[s][c]) for s in sets if s in settings.labels
+             for c in (cmd, base) if c in settings.labels[s]]
+    used, text = found[0] if found else (base, "")
+    if not text:
+        # No label: the command's name, "vnd.sun.star.findbar:FocusToFindbar" -> "Focus To Findbar"
+        text = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", base.rsplit(":", 1)[-1])
+    text = text.replace("~", "").removesuffix("...").removesuffix("…").strip()
+    # Only the plain command had a label: add its first argument, if any
+    arg = used == base and re.match(r"[^:=&]+:[a-z]+=([^&]+)", args)
+    return f"{text} ({arg.group(1)})" if arg else text
+
+
+def main():
+    args = sys.argv[1:]
+    if not args or args[0] not in MODULES:
+        sys.exit(__doc__)
+    module = MODULES[args[0]]
+    opts = dict(zip(args[1::2], args[2::2]))
+    registry = opts.get("--registry", "/usr/lib/libreoffice/share/registry")
+    config = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    user = opts.get("--user", os.path.join(config, "libreoffice/4/user/registrymodifications.xcu"))
+
+    settings = Settings()
+    for path in sorted(glob.glob(os.path.join(registry, "*.xcd"))):
+        settings.read_xcd(path)
+    if os.path.isfile(user):
+        settings.read_user(user)
+
+    # Each kind of key, global first, the module's on top; later settings replace earlier
+    commands = {}
+    for kind in ("PrimaryKeys", "SecondaryKeys"):
+        for scope in ("Global", module):
+            for k, s, keys in settings.keys:
+                if (k, s) == (kind, scope):
+                    for key, cmd in keys.items():
+                        commands.pop(key, None)
+                        commands[key] = cmd
+    rows = [f"{key_text(key):<32} → {label(settings, module, cmd)}\t\t"
+            for key, cmd in commands.items() if cmd]
+    if not rows:
+        sys.exit(1)
+    print("\n".join(dict.fromkeys(rows)))
+
+
+main()

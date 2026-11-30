@@ -1,0 +1,149 @@
+#!/bin/bash
+# Open every installed app app-keybindings knows about on one workspace, to show people the
+# menu (focus a window, press SUPER + SHIFT + K) and to check everything at a glance.
+#
+# Usage: app-keybindings-demo [workspace]   open the apps on an empty workspace (default: the first one)
+#        app-keybindings-demo --close       close the windows the last demo opened, only those
+#
+# Prints a table of each window: its class and how many rows the menu shows, or "not found".
+# Apps that aren't installed are skipped. Apps that join a running process (Nautilus,
+# Chromium, LibreOffice) still get their own window, and --close closes only that window.
+# imv opens after the others: loading its big picture while 20 apps start seemed to make it miss
+# Hyprland's "are you alive?" check, which shows an "Application Not Responding" box.
+#
+# The demo's windows are listed in $XDG_RUNTIME_DIR/app-keybindings-demo.windows as
+# "address<TAB>pid". Hyprland can give a closed window's address to a new one, so --close
+# closes a window only when both its address and its pid still match.
+
+here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+state="${XDG_RUNTIME_DIR:-/tmp}/app-keybindings-demo.windows"
+
+clients() { hyprctl clients -j 2>/dev/null; }
+
+# The listed demo windows that are still open, same address and same pid
+still_open() {
+  [[ -f $state ]] || return 0
+  grep -xFf <(clients | jq -r '.[] | "\(.address)\t\(.pid)"') "$state"
+}
+
+if [[ $1 == --close ]]; then
+  open=$(still_open)
+  while IFS=$'\t' read -r address _; do
+    [[ -n $address ]] &&
+      hyprctl dispatch "hl.dsp.window.close({ window = \"address:$address\" })" >/dev/null
+  done <<<"$open"
+  rm -f "$state"
+  echo "Closed $(grep -c . <<<"$open") demo windows"
+  exit 0
+fi
+
+workspace="$1"
+[[ -z $workspace || $workspace =~ ^[0-9]+$ ]] || { echo "Usage: app-keybindings-demo [workspace] | --close" >&2; exit 1; }
+# Always a clean workspace: the first one with no windows, or the one given if it has none
+used=$(hyprctl workspaces -j | jq -r '.[] | select(.windows > 0) | .id')
+if [[ -z $workspace ]]; then
+  for workspace in $(seq 1 99); do grep -qx "$workspace" <<<"$used" || break; done
+elif grep -qx "$workspace" <<<"$used"; then
+  echo "Workspace $workspace has windows. Give an empty one, or leave it out to use the first empty one." >&2
+  exit 1
+fi
+
+# An image for imv and omasnap: Omarchy's current background, else any theme background
+image=$(readlink -f ~/.config/omarchy/current/background 2>/dev/null)
+[[ -f $image ]] || image=$(find /usr/share/omarchy/themes -path '*backgrounds/*' -type f \
+  \( -name '*.png' -o -name '*.jpg' \) 2>/dev/null | sort | head -1)
+
+# The program to check is installed | the command that opens a window
+apps=(
+  "foot|foot"
+  "omawrite|omawrite"
+  "chromium|chromium --new-window about:blank"
+  "hype|hype open" "monologue|monologue" "omacut|omacut" "signed|signed open" "omacalc|omacalc"
+  "mpv|mpv --idle=yes --force-window=yes"
+  "nautilus|nautilus --new-window"
+  "evince|evince"
+  "moonlight|moonlight"
+  "omasnap|omasnap --editor window --file '$image'"
+  "libreoffice|libreoffice --writer" "libreoffice|libreoffice --calc"
+  "pinta|pinta" "obsidian|obsidian" "localsend|localsend" "gliff|gliff" "aether|aether"
+)
+# Opened once the others have their windows (see the top)
+later=("imv|imv '$image'")
+
+# Drop listed windows that are gone, so an old address can't match a new window
+kept=$(still_open)
+printf '%s' "${kept:+$kept$'\n'}" >"$state"
+
+before=$(clients | jq -r '.[].address')
+launched=0
+# launch <program|command>...: open each installed one on the demo workspace
+launch() {
+  local app program cmd
+  for app in "$@"; do
+    program="${app%%|*}" cmd="${app#*|}"
+    command -v "$program" >/dev/null || { echo "skip  $program (not installed)"; continue; }
+    [[ $cmd == *"''"* ]] && { echo "skip  $program (no image to open)"; continue; }
+    hyprctl dispatch "hl.dsp.exec_cmd(\"${cmd//\"/\\\"}\", { workspace = \"$workspace silent\" })" >/dev/null
+    ((launched++))
+  done
+}
+
+# The windows opened since the start: "address<US>class<US>workspace<US>title" lines. The
+# separator isn't whitespace, so an empty class (a window still starting) stays empty.
+new_windows() {
+  clients | jq -r --arg b "$before" '($b | split("\n")) as $old |
+    .[] | select(.address as $a | $old | index($a) | not) |
+    [.address, .class, (.workspace.id | tostring), .title] | join("\u001f")'
+}
+
+# Wait until every app opened so far has a window, or no new window came for 5s (up to
+# 30s). Some apps don't open one (Obsidian can exit after updating itself).
+wait_for_windows() {
+  local last=-1 still=0 count
+  for _ in $(seq 60); do
+    sleep 0.5
+    count=$(new_windows | grep -c .)
+    ((count >= launched)) && return
+    if ((count == last)); then
+      ((++still >= 10)) && return
+    else
+      still=0 last=$count
+    fi
+  done
+}
+
+launch "${apps[@]}"
+echo "Opening $launched apps on workspace $workspace…"
+wait_for_windows
+launch "${later[@]}"
+wait_for_windows
+# 2s more, for windows that get their class late (LibreOffice)
+sleep 2
+new=$(new_windows)
+clients | jq -r --arg n "$(cut -d $'\x1f' -f1 <<<"$new")" '($n | split("\n")) as $new |
+  .[] | select(.address as $a | $new | index($a)) | "\(.address)\t\(.pid)"' >>"$state"
+
+# Windows of an app that was already running (Chromium, Nautilus) open where you are
+while IFS=$'\x1f' read -r address _ on _; do
+  [[ -n $address && $on != "$workspace" ]] &&
+    hyprctl dispatch "hl.dsp.window.move({ workspace = \"$workspace\", follow = false, window = \"address:$address\" })" >/dev/null
+done <<<"$new"
+
+printf '\n%-36s %-6s %s\n' CLASS ROWS TITLE
+while IFS=$'\x1f' read -r address class _ title; do
+  [[ -n $address ]] || continue
+  if [[ -z $class ]]; then
+    printf '%-36s %-6s %s\n' "(no class yet)" "-" "${title:0:40}"
+    continue
+  fi
+  rows=$("$here/app-keybindings" -p --class "$class" 2>/dev/null | grep -c .)
+  ((rows > 0)) || rows="none"
+  printf '%-36s %-6s %s\n' "$class" "$rows" "${title:0:40}"
+done <<<"$new"
+
+cat <<EOF
+
+Go to workspace $workspace, focus a window, press SUPER + SHIFT + K.
+Dark mode (SUPER + SHIFT + D, foot and Chromium) shows in the menu after: app-darkmode enable
+Close the demo windows with: app-keybindings-demo --close
+EOF

@@ -9,7 +9,12 @@ herdr; this covers everything else.
 app-keybindings                             # menu for the focused window
 app-keybindings --print --class omawrite    # print instead of opening the menu
 hyprctl activewindow -j | jq -r .class      # find an app's window class
+bin/app-keybindings-demo                    # open every app this covers on one empty workspace
+bin/app-keybindings-demo --close            # close the windows the demo opened
 ```
+
+The demo is for showing people the menu and for checking everything at a glance: it prints
+each window's class and how many rows its menu has ("none" for apps with nothing to read).
 
 For a printable cheat sheet of Omarchy's own keys (windows, workspaces, tmux, herdr, nvim,
 Chromium), see [docs/omarchy-keybindings.md](docs/omarchy-keybindings.md).
@@ -33,6 +38,19 @@ One source is used per app, first match wins:
      imv reads (Omarchy's is `~/.config/imv/config`), each described by the `#` line above
      it. With `suppress_default_binds = true` only that file's keys show. Shown only (🚫).
      Two-key sequences show with a space: `G G` is g, then g.
+   - **omasnap** (screenshot tool): the three key tables in its README,
+     `/usr/share/doc/omasnap/README.md` ("Controls"). The program has no list of its own.
+     Only keys in backticks count, a row per key, with the table's heading and any words
+     like "while hovered" in brackets. Each description stops at its first `;` or sentence
+     end, because the menu can't show a paragraph. Shown only (🚫). The capture picker and
+     the fullscreen editor sit on top of everything rather than in a window, so
+     `super shift k` there shows the window underneath; the windowed editor (`W`) and pins
+     are windows.
+   - **LibreOffice** (Writer, Calc, Impress, Draw, Math, Base): the key settings LibreOffice
+     installs, `/usr/lib/libreoffice/share/registry/main.xcd`. Each app gets the keys every
+     LibreOffice app shares plus its own, described by LibreOffice's own menu labels
+     (`Select All`). Your changes from Tools → Customize → Keyboard
+     (`~/.config/libreoffice/4/user/registrymodifications.xcu`) go on top. Shown only (🚫).
    - **GTK apps with a shortcuts window** (Files and Document Viewer, see below):
      `bin/gtk-app-shortcuts` reads the window's layout, which is stored as plain text in the
      program. Some items there name only an action, not a key. Document Viewer keeps those
@@ -45,8 +63,20 @@ One source is used per app, first match wins:
      zstd-compressed inside the binary. This finds the list the app shows in its own
      shortcuts window (omawrite's `Ctrl+/`, or `?` in Hype, Monologue, Omacut and signed).
      Shortcuts the app has but leaves out of that list are added after it, named after
-     the code they run (`backend.redo()` → "Redo"). omacalc has no list, so all its rows
-     are named that way. A row runs only if its key is one the app really declares.
+     the code they run (`backend.redo()` → "Redo"), or after the tooltip that shows the
+     key, when there is one (Moonlight's `CTRL + N → Add PC manually`). omacalc has no
+     list, so all its rows are named after the code. A row runs only if its key is one the
+     app really declares.
+
+**Nothing to read** (you get "not found"; a cheat sheet of your own still works):
+- **Pinta**: its keys are inside its .NET program files, but which key belongs to which
+  action can't be read from the text alone (#34).
+- **Obsidian**: its default keys are in its app bundle, as compressed JavaScript (#35).
+- **LocalSend**, **Aether**: no key list anywhere in what they install.
+- **gliff**: no key list; its README names one key, `Shift+Esc`, which can be changed.
+- **Moonlight's streaming keys** (`Ctrl+Alt+Shift+Q` and others) only appear inside help
+  sentences, so only its two window shortcuts show.
+- **Superwhisper**'s settings window is a terminal app running in foot, which is #6.
 
 If nothing matches, a notification names the file to create and the same text is copied to the
 clipboard, since notifications can't be copied from.
@@ -60,8 +90,12 @@ everyday name, not its program name:
 - Evince → type **Document Viewer**
 - mpv → **mpv Media Player** (or open a video)
 - imv isn't in the launcher; it opens when you open a picture.
-- Omarchy's own apps (omawrite, Hype, Monologue, Omacut, signed, omacalc) and Chromium
-  show under their own names.
+- Omarchy's own apps (omawrite, Hype, Monologue, Omacut, signed, omacalc, Omasnap) and
+  Chromium show under their own names. Omasnap opens its windowed editor with
+  `omasnap --editor window --file <picture>`; its pins are windows too.
+- LibreOffice → **LibreOffice Writer**, **LibreOffice Calc**, and so on (each app has its
+  own window class, `libreoffice-writer`, and its own list).
+- Moonlight → **Moonlight**
 
 Then press `super shift k` in that app's window.
 
@@ -97,6 +131,19 @@ than that ends in "…": Omarchy's menu can't wrap rows or show them in full on 
   in its own window, so the menu is titled "Files keybindings".
 - **Evince**: the PDF and document viewer Omarchy opens PDFs with. It's called **Document
   Viewer** in the app launcher, and the menu is titled "Document Viewer keybindings".
+- **Moonlight**: an app for playing games that run on another computer, streamed to this one.
+- **omasnap**: Omarchy's screenshot and annotation tool. It documents its keys in tables in
+  its README, which is what this reads.
+- **LibreOffice**: the office suite (Writer for documents, Calc for spreadsheets, Impress
+  for slides). It's built with its own toolkit, not Qt or GTK, and keeps its keys in XML
+  settings files, which is what this reads.
+- **Pinta**: a simple image editor, built with GTK 4 but written in C# (.NET), so its
+  program is a set of `.dll` files run by `dotnet`.
+- **Obsidian**: a notes app built with Electron (a web page in its own window).
+- **LocalSend**: sends files between nearby devices. Built with Flutter, Google's toolkit.
+- **Aether**: an app for making desktop themes. Its window is a web page.
+- **gliff**: remote desktop for Hyprland: another computer's screen in a window, to control it.
+- **Superwhisper**: voice dictation. Its settings window is a terminal app.
 - **Cheat sheet**: a hand-written text file listing an app's shortcuts, one
   `KEYS → description` per line, for apps that can't list their own (like Chromium).
 - **Defaults file** (`sheets/defaults/`): a hand-written list of an app's built-in keys, used

@@ -207,6 +207,39 @@ else
   skip "Evince shortcuts window" "evince not installed"
 fi
 
+# Moonlight names its shortcuts in tooltips: qsTr("Help") + (helpShortcut.nativeText ...)
+# next to Shortcut { id: helpShortcut }. Without that, its rows say "Clicked" (#24).
+if command -v moonlight >/dev/null; then
+  rows "Moonlight shortcuts named from their tooltips" 2 "CTRL + N                         → Add PC manually" \
+    --class com.moonlight_stream.Moonlight
+else
+  skip "Moonlight shortcut names" "moonlight not installed"
+fi
+
+# omasnap's program holds no key list; its README has "| Input | Action |" tables (#24)
+if [[ -f /usr/share/doc/omasnap/README.md ]]; then
+  rows "omasnap key tables from its README" 50 "CTRL + Z                         → Undo (Annotation editor)" --class omasnap
+else
+  skip "omasnap README key tables" "omasnap not installed"
+fi
+
+# LibreOffice: its key settings (main.xcd) with menu labels, then the user's changes (#24)
+if [[ -f /usr/lib/libreoffice/share/registry/main.xcd ]]; then
+  rows "LibreOffice Writer keys from its settings" 100 "CTRL + B                         → Bold" --class libreoffice-writer
+  rows "LibreOffice Calc keys from its settings" 100 "F2                               → Cell Edit Mode" --class libreoffice-calc
+  mkdir -p "$empty/libreoffice/4/user"
+  cat >"$empty/libreoffice/4/user/registrymodifications.xcu" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<oor:items xmlns:oor="http://openoffice.org/2001/registry">
+<item oor:path="/org.openoffice.Office.Accelerators/PrimaryKeys/Modules/org.openoffice.Office.Accelerators:Module['com.sun.star.text.TextDocument']"><node oor:name="B_MOD1" oor:op="replace"><prop oor:name="Command"><value xml:lang="en-US">.uno:Italic</value></prop></node></item>
+</oor:items>
+EOF
+  rows "LibreOffice user's key changes go on top" 100 "CTRL + B                         → Italic" --class libreoffice-writer
+  rm -r "$empty/libreoffice"
+else
+  skip "LibreOffice key settings" "libreoffice not installed"
+fi
+
 sheets="$repo/sheets" rows "web app class chrome-* uses chromium.txt" 20 "CTRL + T " --class chrome-smoke-test
 
 # Sheet rows get keys to send (#17), checked without sending anything: a page key, the
