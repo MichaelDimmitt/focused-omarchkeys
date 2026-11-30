@@ -1,0 +1,260 @@
+#!/bin/bash
+# Setup, uninstall and the menu key. Run through focused-omarchkeys:
+#
+#   focused-omarchkeys setup               put the commands on PATH, check what we need, bind the key
+#   focused-omarchkeys bind ["KEYS"] [--force]  set the menu key (default SUPER + SHIFT + K)
+#   focused-omarchkeys unbind              remove the menu key
+#   focused-omarchkeys uninstall           undo setup; run it before "omarchy plugin remove"
+#
+# The key lives in ~/.local/state/omarchy/toggles/hypr/focused-omarchkeys.lua, which Omarchy
+# loads on every reload (like app-darkmode). ~/.config/hypr/bindings.lua is only changed when
+# it already has a bind for focused-omarchkeys and you agree to move it.
+#
+# Internal, used by focused-omarchkeys-check:
+#   focused-omarchkeys-setup current-key   print the key in use (the file's, else the default)
+#   focused-omarchkeys-setup conflicts "KEYS"  print other binds on that key; exit 1 if any
+
+set -uo pipefail
+
+here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+repo="$(cd "$here/.." && pwd)"
+default_key="SUPER + SHIFT + K"
+description="App keybindings"
+bind_file="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/toggles/hypr/focused-omarchkeys.lua"
+hypr_dir="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
+sheets="${XDG_CONFIG_HOME:-$HOME/.config}/focused-omarchkeys"
+darkmode_file="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/toggles/hypr/app-darkmode.lua"
+hook_file="$HOME/.config/omarchy/hooks/post-update.d/focused-omarchkeys-check"
+commands=(focused-omarchkeys qt-app-shortcuts gtk-app-shortcuts app-darkmode focused-omarchkeys-check)
+force=false
+
+indent() { sed "s/^/  /"; }
+
+has_hyprland() { [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] && hyprctl version >/dev/null 2>&1; }
+
+# ask <question>: yes only when someone at a terminal types y
+ask() {
+  local answer
+  [[ -t 0 ]] || return 1
+  read -rp "$1 [y/N] " answer
+  [[ $answer == [yY]* ]]
+}
+
+# normalize <keys>: "super+alt+k" -> "SUPER + ALT + K", and sets mask/key for hyprctl binds.
+# Hyprland's modifier bits are fixed: SHIFT 1, CTRL 4, ALT 8, SUPER 64.
+normalize() {
+  local -a parts
+  local part i out=""
+  mask=0 key=""
+  IFS='+' read -ra parts <<<"$1"
+  for ((i = 0; i < ${#parts[@]}; i++)); do
+    part="${parts[i]// /}"
+    part="${part^^}"
+    if [[ ! $part =~ ^[A-Z0-9_]+$ ]]; then
+      echo "Not a key: \"${parts[i]}\" (use names like SUPER + CTRL + SHIFT + K)" >&2
+      return 1
+    fi
+    if ((i < ${#parts[@]} - 1)); then
+      case "$part" in
+        SHIFT) ((mask |= 1)) ;;
+        CTRL|CONTROL) ((mask |= 4)) ;;
+        ALT|MOD1) ((mask |= 8)) ;;
+        SUPER|WIN|MOD4) ((mask |= 64)) ;;
+        *) echo "Not a modifier: $part (use SUPER, SHIFT, CTRL or ALT)" >&2; return 1 ;;
+      esac
+    else
+      key="$part"
+    fi
+    out+="${out:+ + }$part"
+  done
+  [[ -n $key ]] || { echo "No key given" >&2; return 1; }
+  keys="$out"
+}
+
+# The key in our bind file, if there is one
+file_key() {
+  [[ -f $bind_file ]] && sed -n 's/^o\.bind("\([^"]*\)".*/\1/p' "$bind_file" | head -1
+}
+
+# Other binds on <keys> (by Hyprland's own list, so Omarchy's, yours and other apps' count)
+conflicts() {
+  normalize "$1" || return 2
+  has_hyprland || return 0
+  local found
+  found=$(hyprctl binds -j 2>/dev/null | jq -r --argjson m "$mask" --arg k "$key" --arg d "$description" \
+    '.[] | select(.modmask == $m and (.key | ascii_upcase) == $k and .submap == "" and .description != $d)
+         | if .description != "" then .description else "\(.dispatcher) \(.arg)" end')
+  [[ -z $found ]] && return 0
+  printf '%s\n' "$found"
+  return 1
+}
+
+# Non-comment lines in ~/.config/hypr/*.lua that run focused-omarchkeys: "file:line:text"
+hand_binds() {
+  grep -Hn 'focused-omarchkeys' "$hypr_dir"/*.lua 2>/dev/null | grep -v '^[^:]*:[0-9]*:[[:space:]]*--'
+}
+
+# Offer to comment out hand-written binds so there's only one. 0 = none left.
+move_hand_binds() {
+  local found file line
+  found=$(hand_binds) || return 0
+  echo "You already have a bind for focused-omarchkeys:"
+  printf '%s\n' "$found" | indent
+  if ! ask "Move it to $bind_file? (the line is commented out, a backup is kept)"; then
+    echo "Left it as it is. To move it later: focused-omarchkeys bind"
+    return 1
+  fi
+  while IFS=: read -r file line _; do
+    cp -p "$file" "$file.bak.$(date +%s)"
+    sed -i "${line}s/^/-- Moved to focused-omarchkeys.lua by \"focused-omarchkeys bind\": /" "$file"
+    echo "Commented out $file line $line (backup: $file.bak.*)"
+  done <<<"$found"
+}
+
+# reload: reload Hyprland if it's running; print new config errors and return 1 on any
+reload() {
+  has_hyprland || { echo "(Hyprland isn't running: the key works after it starts)"; return 0; }
+  local errors
+  hyprctl reload >/dev/null
+  errors=$(hyprctl configerrors 2>&1)
+  if [[ -n $(tr -d '[:space:]' <<<"$errors") ]]; then
+    printf '%s\n' "$errors"
+    return 1
+  fi
+}
+
+cmd_bind() {
+  local want="${1:-}" old found
+  old=$(file_key)
+  [[ -z $want ]] && want="${old:-$default_key}"
+  normalize "$want" || return 1
+
+  if found=$(conflicts "$keys"); then :; else
+    echo "$keys is already used by:"
+    printf '%s\n' "$found" | indent
+    if ! $force && ! ask "Use it anyway? Both would run."; then
+      echo "Not changed. Pick another key: focused-omarchkeys bind \"SUPER + CTRL + SHIFT + K\""
+      return 1
+    fi
+  fi
+  has_hyprland || echo "(Hyprland isn't running: couldn't check whether $keys is in use)"
+
+  move_hand_binds || return 2
+
+  local backup=""
+  [[ -f $bind_file ]] && { backup=$(mktemp); cp "$bind_file" "$backup"; }
+  mkdir -p "$(dirname "$bind_file")"
+  cat >"$bind_file" <<EOF
+-- Added by "focused-omarchkeys bind". Change the key with: focused-omarchkeys bind "SUPER + CTRL + SHIFT + K"
+-- Remove it with: focused-omarchkeys unbind
+o.bind("$keys", "$description", "~/.local/bin/focused-omarchkeys")
+EOF
+  if ! reload; then
+    echo "Hyprland reported errors after adding the key; put back what was there before." >&2
+    if [[ -n $backup ]]; then mv "$backup" "$bind_file"; else rm -f "$bind_file"; fi
+    reload >/dev/null
+    return 1
+  fi
+  [[ -n $backup ]] && rm -f "$backup"
+  echo "Menu key: $keys"
+}
+
+cmd_unbind() {
+  if [[ -f $bind_file ]]; then
+    rm -f "$bind_file"
+    reload
+    echo "Menu key removed"
+  else
+    echo "No menu key to remove"
+  fi
+  if hand_binds >/dev/null; then
+    echo "Your own bind is still there; remove it by hand:"
+    hand_binds | sed 's/^/  /'
+  fi
+}
+
+link() {
+  local target="$1" dest="$2"
+  if [[ -e $dest && ! -L $dest ]]; then
+    mv "$dest" "$dest.bak.$(date +%s)"
+    echo "Backed up existing $dest"
+  fi
+  ln -sfn "$target" "$dest"
+  echo "$dest -> $target"
+}
+
+cmd_setup() {
+  local c f old
+  echo "Commands on PATH"
+  mkdir -p ~/.local/bin
+  for c in "${commands[@]}"; do link "$repo/bin/$c" ~/.local/bin/"$c" | sed 's/^/  /'; done
+
+  # Your cheat sheets. Earlier installs made this a link to the repo's sheets/: turn it into a
+  # real folder, keeping the sheets you added (the ones the repo doesn't ship).
+  if [[ -L $sheets ]]; then
+    old="$(readlink -f "$sheets")"
+    rm "$sheets"
+    mkdir -p "$sheets"
+    for f in "$old"/*.txt; do
+      [[ -f $f ]] || continue
+      if git -C "$old" ls-files --error-unmatch "$f" >/dev/null 2>&1; then continue; fi
+      cp -n "$f" "$sheets/"
+      echo "Kept your sheet $sheets/${f##*/}"
+    done
+    echo "$sheets is now a real folder (was a link to $old)"
+  fi
+  mkdir -p "$sheets"
+  echo "Your cheat sheets go in $sheets"
+
+  echo
+  "$here/focused-omarchkeys-check" --deps
+  local deps=$?
+
+  echo
+  echo "Menu key"
+  cmd_bind
+  local bound=$?
+  ((bound == 2)) && bound=0  # kept the user's own bind: fine
+
+  echo
+  echo "Optional:"
+  echo "  focused-omarchkeys bind \"SUPER + CTRL + SHIFT + K\"   use another key"
+  echo "  app-darkmode enable                           SUPER + SHIFT + D switches dark/light mode"
+  echo "  focused-omarchkeys-check --on-update enable   check for breakage after each omarchy update"
+  ((deps == 0 && bound == 0))
+}
+
+cmd_uninstall() {
+  local c dest
+  cmd_unbind
+  if [[ -f $darkmode_file ]]; then "$here/app-darkmode" disable; fi
+  if [[ -f $hook_file ]]; then "$here/focused-omarchkeys-check" --on-update disable; fi
+  for c in "${commands[@]}"; do
+    dest=~/.local/bin/"$c"
+    if [[ -L $dest && $(readlink -f "$dest") == "$repo/"* ]]; then
+      rm "$dest"
+      echo "Removed $dest"
+    fi
+  done
+  [[ -d $sheets ]] && echo "Kept your cheat sheets in $sheets (delete the folder to remove them)"
+  echo "Now you can run: omarchy plugin remove dimmitt.focused-omarchkeys"
+}
+
+args=()
+for a in "$@"; do
+  case "$a" in
+    --force) force=true ;;
+    *) args+=("$a") ;;
+  esac
+done
+set -- "${args[@]}"
+
+case "${1:-}" in
+  setup) cmd_setup ;;
+  bind) shift; cmd_bind "$*"; s=$?; ((s == 2)) && s=1; exit "$s" ;;
+  unbind) cmd_unbind ;;
+  uninstall) cmd_uninstall ;;
+  current-key) k=$(file_key); echo "${k:-$default_key}" ;;
+  conflicts) shift; conflicts "$*" ;;
+  *) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
+esac

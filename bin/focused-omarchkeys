@@ -2,6 +2,7 @@
 # Show keybindings for the app in the focused window, in an Omarchy search menu.
 #
 # Usage: focused-omarchkeys [--print|-p] [--class <class>]
+#        focused-omarchkeys setup|uninstall|bind ["KEYS"]|unbind   (see focused-omarchkeys-setup)
 #
 # Sources, first match wins (one source is used, they are not merged):
 #   1. a cheat sheet <window class>.txt (lines like "CTRL + T → New tab"): yours in
@@ -24,6 +25,9 @@
 # Deferred: detecting tmux / herdr / nvim running inside a terminal.
 
 here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+case "${1:-}" in
+  setup|uninstall|bind|unbind) exec "$here/focused-omarchkeys-setup" "$@" ;;
+esac
 sheets_dir="${FOCUSED_OMARCHKEYS_DIR:-$HOME/.config/focused-omarchkeys}"  # yours; updates never touch it
 repo_sheets="$here/../sheets"  # shipped with focused-omarchkeys
 print_only=false

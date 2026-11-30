@@ -57,17 +57,41 @@ It's an Omarchy plugin:
 
 ```bash
 omarchy plugin add https://github.com/MichaelDimmitt/focused-omarchkeys --enable
-~/.config/omarchy/plugins/dimmitt.focused-omarchkeys/install
+~/.config/omarchy/plugins/dimmitt.focused-omarchkeys/bin/focused-omarchkeys setup
 ```
 
-`omarchy plugin update` keeps it current. Plain `git clone` and `./install` works too.
+`setup` puts the commands in `~/.local/bin`, says if anything it needs is missing, and binds
+<kbd>super</kbd> + <kbd>shift</kbd> + <kbd>K</kbd>. It's safe to run again. If your
+`~/.config/hypr/bindings.lua` already has a bind for `focused-omarchkeys`, it asks before
+moving it (the old line is commented out and a backup is kept).
 
-Then add this line to `~/.config/hypr/bindings.lua` and run
-`hyprctl reload && hyprctl configerrors`:
+`omarchy plugin update` keeps it current. Plain `git clone` and `./install` (the same as
+`setup`) works too.
 
-```lua
-o.bind("SUPER + SHIFT + K", "App keybindings", "~/.local/bin/focused-omarchkeys")
+### Change the key
+
+```bash
+focused-omarchkeys bind "SUPER + CTRL + SHIFT + K"
+focused-omarchkeys unbind     # no key at all
 ```
+
+`bind` warns if the key is already in use and asks before taking it. The key is kept in
+`~/.local/state/omarchy/toggles/hypr/focused-omarchkeys.lua` (Omarchy loads it on reload), not
+in your `bindings.lua`. `focused-omarchkeys-check` also warns if an Omarchy update starts
+using your key.
+
+### Uninstall
+
+Run `uninstall` **before** `omarchy plugin remove`. Removing the plugin runs nothing, so the
+key and the commands would be left pointing at a deleted folder.
+
+```bash
+focused-omarchkeys uninstall
+omarchy plugin remove dimmitt.focused-omarchkeys
+```
+
+`uninstall` removes the key, the commands in `~/.local/bin`, dark mode switching and the
+after-update check. Your cheat sheets in `~/.config/focused-omarchkeys/` stay.
 
 ## Your own cheat sheet
 
