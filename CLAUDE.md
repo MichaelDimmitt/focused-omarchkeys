@@ -42,7 +42,11 @@ This repo is **public**. Never commit secrets, the user's email, or personal con
 - Proposes → reviews → approves. Draft issue lists, designs and plugin decisions as bullets for
   review **before** creating anything on GitHub or making a large change. Creating GitHub issues
   without explicit approval was blocked once.
-- Wants things version controlled and pushed; commit to `main` here.
+- Wants things version controlled and pushed. **Work on a branch and open a pull request; don't
+  commit to `main` and don't merge.** The author reviews and merges. Every push to `main` reaches
+  users on `omarchy plugin update`, which pulls the default branch with no tags.
+- An issue isn't done until everything on it is resolved, comments included. Anything found or
+  put off along the way becomes its own issue (drafted for approval first) and is linked back.
 - Prefers plain, short explanations; say what was tested and what wasn't.
 
 ## Layout
