@@ -69,15 +69,21 @@ for app in "${apps[@]}"; do
 done
 echo "Opening $launched apps on workspace $workspace…"
 
+# The windows opened since the start: "address<US>class<US>workspace<US>title" lines. The
+# separator isn't whitespace, so an empty class (a window still starting) stays empty.
+new_windows() {
+  clients | jq -r --arg b "$before" '($b | split("\n")) as $old |
+    .[] | select(.address as $a | $old | index($a) | not) |
+    [.address, .class, (.workspace.id | tostring), .title] | join("\u001f")'
+}
+
 # Wait until every app has a window, or no new window came for 5s (up to 30s). Some apps
-# don't open one (Obsidian can exit after updating itself).
-new="" last=-1 still=0
+# don't open one (Obsidian can exit after updating itself). Then 2s more, for windows that
+# get their class late (LibreOffice).
+last=-1 still=0
 for _ in $(seq 60); do
   sleep 0.5
-  new=$(clients | jq -r --arg b "$before" '($b | split("\n")) as $old |
-    .[] | select(.address as $a | $old | index($a) | not) |
-    [.address, .class, (.workspace.id | tostring), .title] | @tsv')
-  count=$(grep -c . <<<"$new")
+  count=$(new_windows | grep -c .)
   ((count >= launched)) && break
   if ((count == last)); then
     ((++still >= 10)) && break
@@ -85,17 +91,23 @@ for _ in $(seq 60); do
     still=0 last=$count
   fi
 done
-cut -f1 <<<"$new" | grep . >>"$state"
+sleep 2
+new=$(new_windows)
+cut -d $'\x1f' -f1 <<<"$new" | grep . >>"$state"
 
 # Windows of an app that was already running (Chromium, Nautilus) open where you are
-while IFS=$'\t' read -r address _ on _; do
+while IFS=$'\x1f' read -r address _ on _; do
   [[ -n $address && $on != "$workspace" ]] &&
     hyprctl dispatch "hl.dsp.window.move({ workspace = \"$workspace\", follow = false, window = \"address:$address\" })" >/dev/null
 done <<<"$new"
 
 printf '\n%-36s %-6s %s\n' CLASS ROWS TITLE
-while IFS=$'\t' read -r _ class _ title; do
-  [[ -n $class ]] || continue
+while IFS=$'\x1f' read -r address class _ title; do
+  [[ -n $address ]] || continue
+  if [[ -z $class ]]; then
+    printf '%-36s %-6s %s\n' "(no class yet)" "-" "${title:0:40}"
+    continue
+  fi
   rows=$("$here/app-keybindings" -p --class "$class" 2>/dev/null | grep -c .)
   ((rows > 0)) || rows="none"
   printf '%-36s %-6s %s\n' "$class" "$rows" "${title:0:40}"
