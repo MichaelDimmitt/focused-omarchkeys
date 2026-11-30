@@ -24,19 +24,10 @@
 
 So: 💥 press `super shift k` in any app 💥 and get a searchable menu of that app's keys.
 
-<!-- Placeholder until a real screenshot is taken (#7). These are real rows from omawrite. -->
-```
-┌ omawrite keybindings ────────────────────────────┐
-│ > search…                                        │
-│ CTRL + S                     → Save              │
-│ CTRL + SHIFT + S             → Save As           │
-│ CTRL + O                     → Open              │
-│ CTRL + Z                     → Undo              │
-│ CTRL + SHIFT + Z / CTRL + Y  → Redo              │
-│ CTRL + F                     → Find              │
-│ CTRL + H                     → Find & Replace    │
-└──────────────────────────────────────────────────┘
-```
+<p align="center">
+  <img src="docs/menu-foot.png" width="600"
+       alt="The menu over a foot terminal: SHIFT + PAGE UP → Scrollback up page, CTRL + SHIFT + C → Clipboard copy, and more">
+</p>
 
 ## What it does
 
@@ -138,6 +129,20 @@ Then `super shift d` flips the focused app between dark and light.
 - Other apps aren't covered yet.
 
 While it's on, `super shift d` shows up in the foot and Chromium menus too.
+
+## Troubleshooting
+
+- **"No keybindings found for the app…"**: the app ships nothing it can read. The notification
+  names the file to create, like `~/.config/focused-omarchkeys/<window class>.txt` (see
+  [Your own cheat sheet](#your-own-cheat-sheet)). The same text is on your clipboard.
+- **`setup` says a command is missing**: run `focused-omarchkeys-check --deps` to see which.
+  Install what it names, for example `sudo pacman -S jq wl-clipboard libnotify zstd`, then run
+  `focused-omarchkeys setup` again.
+- **The key does nothing**: run `hyprctl configerrors`. If it lists
+  `focused-omarchkeys.lua`, run `focused-omarchkeys bind` to write the key again. If another
+  app took the key, pick a new one with `focused-omarchkeys bind "…"`.
+- **Something broke after an Omarchy update**: run `focused-omarchkeys-check`. It tests each
+  thing the menu relies on and shows what failed.
 
 ## More
 
