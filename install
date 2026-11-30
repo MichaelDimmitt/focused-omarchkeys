@@ -1,11 +1,11 @@
 #!/bin/bash
-# Symlink app-keybindings into place. Safe to re-run.
-#   ~/.local/bin/app-keybindings   -> bin/app-keybindings
+# Symlink focused-omarchkeys into place. Safe to re-run.
+#   ~/.local/bin/focused-omarchkeys   -> bin/focused-omarchkeys
 #   ~/.local/bin/qt-app-shortcuts  -> bin/qt-app-shortcuts
 #   ~/.local/bin/gtk-app-shortcuts -> bin/gtk-app-shortcuts
 #   ~/.local/bin/app-darkmode      -> bin/app-darkmode (off until "app-darkmode enable")
-#   ~/.local/bin/app-keybindings-check -> bin/app-keybindings-check
-#   ~/.config/app-keybindings      -> sheets/
+#   ~/.local/bin/focused-omarchkeys-check -> bin/focused-omarchkeys-check
+#   ~/.config/focused-omarchkeys      -> sheets/
 set -euo pipefail
 
 repo="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
@@ -21,18 +21,18 @@ link() {
 }
 
 mkdir -p ~/.local/bin ~/.config
-link "$repo/bin/app-keybindings" ~/.local/bin/app-keybindings
+link "$repo/bin/focused-omarchkeys" ~/.local/bin/focused-omarchkeys
 link "$repo/bin/qt-app-shortcuts" ~/.local/bin/qt-app-shortcuts
 link "$repo/bin/gtk-app-shortcuts" ~/.local/bin/gtk-app-shortcuts
 link "$repo/bin/app-darkmode" ~/.local/bin/app-darkmode
-link "$repo/bin/app-keybindings-check" ~/.local/bin/app-keybindings-check
-link "$repo/sheets" ~/.config/app-keybindings
+link "$repo/bin/focused-omarchkeys-check" ~/.local/bin/focused-omarchkeys-check
+link "$repo/sheets" ~/.config/focused-omarchkeys
 
-if ! grep -q app-keybindings ~/.config/hypr/bindings.lua 2>/dev/null; then
+if ! grep -q focused-omarchkeys ~/.config/hypr/bindings.lua 2>/dev/null; then
   cat <<'EOF'
 
 Add this to ~/.config/hypr/bindings.lua, then run: hyprctl reload && hyprctl configerrors
-  o.bind("SUPER + SHIFT + K", "App keybindings", "~/.local/bin/app-keybindings")
+  o.bind("SUPER + SHIFT + K", "App keybindings", "~/.local/bin/focused-omarchkeys")
 EOF
 fi
 
