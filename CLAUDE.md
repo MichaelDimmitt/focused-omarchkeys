@@ -117,8 +117,10 @@ adds that bind to the foot and Chromium lists.
   `omarchy menu keybindings --print`.
 - **Omarchy's `super k` menu writes `SUPER SHIFT + D`** (no `+` between modifiers, fixed order
   SUPER SHIFT CTRL ALT, plus key renames). Undocumented; the rules are in
-  `/usr/share/omarchy/bin/omarchy-menu-keybindings`. We keep `SUPER + SHIFT + D` for now;
-  discussion #16 has the full list and the option to match Omarchy later.
+  `/usr/share/omarchy/bin/omarchy-menu-keybindings`. We keep `SUPER + SHIFT + D` on purpose:
+  one `+` between every key is one simple rule, with no special cases. Capitals and spelled-out
+  key names (`ESCAPE`, `MINUS`) still match Omarchy. We also keep each app's modifier order.
+  Discussion #16 has the full list and the option to match Omarchy later.
 - **Testing the missing-sheet path overwrites the user's clipboard.** Don't run it without asking.
 
 ## Testing
