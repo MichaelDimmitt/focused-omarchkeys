@@ -7,7 +7,8 @@ shortcut list Omarchy-style apps show in their shortcuts dialog
 Shortcut { sequence: ... } declarations, which have no descriptions.
 
 Usage: qt-app-shortcuts <binary>
-Output: "KEYS → description" lines. Exit 1 if nothing found.
+Output: "KEYS → description<TAB>kind<TAB>keys to send" lines (see app-keybindings).
+kind is "keys" when the row can be sent to the app, else empty. Exit 1 if nothing found.
 """
 import re
 import sys
@@ -30,6 +31,46 @@ def key_text(key):
     return " + ".join(names.get(p.strip(), p.strip().upper()) for p in re.split(r"\+(?=.)", key))
 
 
+SPLIT = re.compile(r"\+(?=.)")
+MODS = {"Ctrl": "Control", "Shift": "Shift", "Alt": "Mod1", "Meta": "Mod4", "Super": "Mod4"}
+# Qt key names to the keysym names Hyprland's send_key_state takes. Keys that need Shift
+# to type (+, ?) are kept: Hyprland can't find them, and the row's next key is tried.
+KEYSYMS = {"Enter": "Return", "Return": "Return", "Esc": "Escape", "Escape": "Escape",
+           "=": "equal", "-": "minus", "+": "plus", "/": "slash", "?": "question",
+           ",": "comma", ".": "period", ";": "semicolon", "[": "bracketleft",
+           "]": "bracketright", "Space": "space", "Tab": "Tab", "Backspace": "BackSpace",
+           "Del": "Delete", "Delete": "Delete", "Ins": "Insert", "Insert": "Insert",
+           "Home": "Home", "End": "End", "PgUp": "Prior", "PgDown": "Next",
+           "Left": "Left", "Right": "Right", "Up": "Up", "Down": "Down"}
+
+
+def send_key(key):
+    """Qt "Ctrl+Shift+Z" -> "Control+Shift+z", or None if it shouldn't be sent:
+    mouse (Scroll), SUPER (Hyprland's), or a bare key without Ctrl/Alt other than an
+    F-key (Enter, Escape: they only make sense inside a mode like Find)."""
+    *mods, name = [p.strip() for p in SPLIT.split(key)]
+    if any(m not in MODS for m in mods):
+        return None
+    mods = [MODS[m] for m in mods]
+    if re.fullmatch(r"[A-Za-z0-9]", name):
+        sym = name.lower()
+    elif re.fullmatch(r"F\d{1,2}", name):
+        sym = name
+    else:
+        sym = KEYSYMS.get(name)
+    if sym is None or "Mod4" in mods:
+        return None
+    if not ({"Control", "Mod1"} & set(mods) or re.fullmatch(r"F\d{1,2}", sym)):
+        return None
+    return "+".join(mods + [sym])
+
+
+def row(keys, desc):
+    sends = [k for k in map(send_key, keys) if k]
+    text = " / ".join(key_text(k) for k in keys)
+    return f"{text:<32} → {desc}\t{'keys' if sends else ''}\t{' '.join(sends)}"
+
+
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
@@ -46,13 +87,12 @@ def main():
     rows = []
     for src in sources:
         for key, desc in re.findall(r'\{\s*key:\s*"([^"]+)"\s*,\s*desc:\s*"([^"]+)"\s*\}', src):
-            keys = " / ".join(key_text(k) for k in key.split(" / "))
-            rows.append(f"{keys:<32} → {desc}")
+            rows.append(row(key.split(" / "), desc))
     if not rows:
         for src in sources:
             for seq in re.findall(r'sequences?:\s*(\[[^\]]*\]|"[^"]+")', src):
                 keys = re.findall(r'"([^"]+)"', seq)
-                rows.append(f"{' / '.join(key_text(k) for k in keys):<32} → (no description)")
+                rows.append(row(keys, "(no description)"))
 
     if not rows:
         sys.exit(1)

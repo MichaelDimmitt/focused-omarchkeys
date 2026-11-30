@@ -85,16 +85,18 @@ adds that bind to the foot and Chromium lists.
 3. Records are `KEYS → description<TAB>kind<TAB>arg`. Only field 1 goes to
    `omarchy-menu-select`, and the picked line is matched back with `awk '$1 == selection'`,
    the same way Omarchy's `omarchy-menu-keybindings` does it. `--print` prints field 1 only.
-4. Picking a row runs it (#17, foot only so far):
+4. Picking a row runs it (#17: foot and Qt apps so far, Chromium next):
    - `keys`: arg is foot's raw key names, the row's own key first, then the action's other
      keys. Each is sent with `hl.dsp.send_key_state` (down, 0.05s, up) to the window
      address saved at startup. The first one Hyprland finds is used, so `CTRL + PLUS` runs
-     as `Control+equal`.
+     as `Control+equal`. Qt rows: `qt-app-shortcuts` turns Qt keys (`Ctrl+Shift+Z`) into the
+     same form (`Control+Shift+z`).
    - `darkmode`: the `SUPER + SHIFT + D` row runs `app-darkmode` (it's a Hyprland bind).
    - No kind: shown only. The menu adds ` 🚫` to the row (at the end, so the wide emoji
      doesn't shift the `→` column) and the title becomes
      `<app> keybindings (🚫 shows only, can't run)`. That's foot's search/URL-mode rows,
-     every sheet row, and Qt rows for now.
+     every sheet row, and Qt rows with only mouse (`SCROLL`), SUPER, or bare keys (no CTRL
+     or ALT, not an F-key: `ENTER`, `ESCAPE` only make sense inside a mode like Find).
 
 ## Things learned the hard way
 
