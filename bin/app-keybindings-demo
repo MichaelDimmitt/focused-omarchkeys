@@ -1,0 +1,105 @@
+#!/bin/bash
+# Open every installed app app-keybindings knows about on one workspace, to show people the
+# menu (focus a window, press SUPER + SHIFT + K) and to check everything at a glance.
+#
+# Usage: app-keybindings-demo [workspace]   open the apps (default: the first empty workspace)
+#        app-keybindings-demo --close       close the windows the last demo opened, only those
+#
+# Prints a table of each window: its class and how many rows the menu shows, or "not found".
+# Apps that aren't installed are skipped. Apps that join a running process (Nautilus,
+# Chromium, LibreOffice) still get their own window, and --close closes only that window.
+
+here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+state="${XDG_RUNTIME_DIR:-/tmp}/app-keybindings-demo.windows"
+
+clients() { hyprctl clients -j 2>/dev/null; }
+
+if [[ $1 == --close ]]; then
+  [[ -f $state ]] || { echo "No demo windows to close"; exit 0; }
+  open=$(clients | jq -r '.[].address')
+  while read -r address; do
+    grep -qxF "$address" <<<"$open" &&
+      hyprctl dispatch "hl.dsp.window.close({ window = \"address:$address\" })" >/dev/null
+  done <"$state"
+  rm -f "$state"
+  echo "Closed the demo windows"
+  exit 0
+fi
+
+workspace="$1"
+if [[ -z $workspace ]]; then
+  used=$(hyprctl workspaces -j | jq -r '.[] | select(.windows > 0) | .id')
+  for workspace in $(seq 1 99); do grep -qx "$workspace" <<<"$used" || break; done
+fi
+[[ $workspace =~ ^[0-9]+$ ]] || { echo "Usage: app-keybindings-demo [workspace] | --close" >&2; exit 1; }
+
+# An image for imv and omasnap: Omarchy's current background, else any theme background
+image=$(readlink -f ~/.config/omarchy/current/background 2>/dev/null)
+[[ -f $image ]] || image=$(find /usr/share/omarchy/themes -path '*backgrounds/*' -type f \
+  \( -name '*.png' -o -name '*.jpg' \) 2>/dev/null | sort | head -1)
+
+# The program to check is installed | the command that opens a window
+apps=(
+  "foot|foot"
+  "omawrite|omawrite"
+  "chromium|chromium --new-window about:blank"
+  "hype|hype open" "monologue|monologue" "omacut|omacut" "signed|signed open" "omacalc|omacalc"
+  "mpv|mpv --idle=yes --force-window=yes"
+  "imv|imv '$image'"
+  "nautilus|nautilus --new-window"
+  "evince|evince"
+  "moonlight|moonlight"
+  "omasnap|omasnap --editor window --file '$image'"
+  "libreoffice|libreoffice --writer" "libreoffice|libreoffice --calc"
+  "pinta|pinta" "obsidian|obsidian" "localsend|localsend" "gliff|gliff" "aether|aether"
+)
+
+before=$(clients | jq -r '.[].address')
+launched=0
+for app in "${apps[@]}"; do
+  program="${app%%|*}" cmd="${app#*|}"
+  command -v "$program" >/dev/null || { echo "skip  $program (not installed)"; continue; }
+  [[ $cmd == *"''"* ]] && { echo "skip  $program (no image to open)"; continue; }
+  hyprctl dispatch "hl.dsp.exec_cmd(\"${cmd//\"/\\\"}\", { workspace = \"$workspace silent\" })" >/dev/null
+  ((launched++))
+done
+echo "Opening $launched apps on workspace $workspace…"
+
+# Wait until every app has a window, or no new window came for 5s (up to 30s). Some apps
+# don't open one (Obsidian can exit after updating itself).
+new="" last=-1 still=0
+for _ in $(seq 60); do
+  sleep 0.5
+  new=$(clients | jq -r --arg b "$before" '($b | split("\n")) as $old |
+    .[] | select(.address as $a | $old | index($a) | not) |
+    [.address, .class, (.workspace.id | tostring), .title] | @tsv')
+  count=$(grep -c . <<<"$new")
+  ((count >= launched)) && break
+  if ((count == last)); then
+    ((++still >= 10)) && break
+  else
+    still=0 last=$count
+  fi
+done
+cut -f1 <<<"$new" | grep . >>"$state"
+
+# Windows of an app that was already running (Chromium, Nautilus) open where you are
+while IFS=$'\t' read -r address _ on _; do
+  [[ -n $address && $on != "$workspace" ]] &&
+    hyprctl dispatch "hl.dsp.window.move({ workspace = \"$workspace\", follow = false, window = \"address:$address\" })" >/dev/null
+done <<<"$new"
+
+printf '\n%-36s %-6s %s\n' CLASS ROWS TITLE
+while IFS=$'\t' read -r _ class _ title; do
+  [[ -n $class ]] || continue
+  rows=$("$here/app-keybindings" -p --class "$class" 2>/dev/null | grep -c .)
+  ((rows > 0)) || rows="none"
+  printf '%-36s %-6s %s\n' "$class" "$rows" "${title:0:40}"
+done <<<"$new"
+
+cat <<EOF
+
+Go to workspace $workspace, focus a window, press SUPER + SHIFT + K.
+Dark mode (SUPER + SHIFT + D, foot and Chromium) shows in the menu after: app-darkmode enable
+Close the demo windows with: app-keybindings-demo --close
+EOF

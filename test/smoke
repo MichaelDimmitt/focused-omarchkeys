@@ -14,16 +14,18 @@ ok() { printf '  \e[32mok\e[0m    %s\n' "$1"; }
 bad() { printf '  \e[31mFAIL\e[0m  %s\n' "$1"; failed=1; }
 
 echo "Our scripts"
-for f in "$bin/app-keybindings" "$bin/app-darkmode" "$bin/app-keybindings-check" "$repo/install"; do
+for f in "$bin/app-keybindings" "$bin/app-darkmode" "$bin/app-keybindings-check" "$bin/app-keybindings-demo" "$repo/install"; do
   if bash -n "$f"; then ok "bash -n ${f#"$repo"/}"; else bad "bash -n ${f#"$repo"/}"; fi
 done
-if python3 -I -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' "$bin/qt-app-shortcuts"; then
-  ok "python parses bin/qt-app-shortcuts"
-else
-  bad "python parses bin/qt-app-shortcuts"
-fi
+for f in qt-app-shortcuts gtk-app-shortcuts readme-shortcuts libreoffice-shortcuts; do
+  if python3 -I -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' "$bin/$f"; then
+    ok "python parses bin/$f"
+  else
+    bad "python parses bin/$f"
+  fi
+done
 if command -v shellcheck >/dev/null; then
-  if shellcheck "$bin/app-keybindings" "$bin/app-darkmode" "$bin/app-keybindings-check" "$repo/install" "$0"; then
+  if shellcheck "$bin/app-keybindings" "$bin/app-darkmode" "$bin/app-keybindings-check" "$bin/app-keybindings-demo" "$repo/install" "$0"; then
     ok "shellcheck"
   else
     bad "shellcheck"

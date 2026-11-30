@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""Print the keys an app documents in key tables in its README (omasnap's
+/usr/share/doc/omasnap/README.md).
+
+Usage: readme-shortcuts <README.md> <section heading>
+Reads the "| Input | Action |" tables under "## <section heading>", up to the next "## ".
+Output: "KEYS → description<TAB><TAB>" lines (shown only, see app-keybindings). Exit 1 if
+nothing found.
+
+Only keys written in backticks count; mouse-only inputs ("Click", "Wheel") are left out.
+An input cell with several keys ("`E` / `A`", "`Ctrl+Z`, `Ctrl+Y`") gives a row per key.
+Words around a key ("`T` while hovered") go in brackets after the description, with the
+"### " heading above the table. Descriptions stop at their first ";" or sentence end
+outside brackets (the menu can't show a paragraph).
+"""
+import re
+import sys
+
+# README key names to our display names
+NAMES = {"ctrl": "CTRL", "control": "CTRL", "shift": "SHIFT", "alt": "ALT", "super": "SUPER",
+         "meta": "SUPER", "esc": "ESCAPE", "escape": "ESCAPE", "enter": "ENTER",
+         "return": "ENTER", "del": "DELETE", "pgup": "PAGE UP", "pgdn": "PAGE DOWN",
+         "wheel": "SCROLL", "left-drag": "LEFT DRAG", "middle-drag": "MIDDLE DRAG",
+         "←": "LEFT", "→": "RIGHT", "↑": "UP", "↓": "DOWN"}
+# A key in backticks, with "+wheel"-style text right after it: "`Shift`+wheel"
+KEY = re.compile(r"`([^`]+)`(?:\s*[–-]\s*`([^`]+)`)?((?:\+[\w-]+)*)")
+
+
+def key_text(key):
+    # Split on "+" only when another character follows, so "Ctrl++" -> ["Ctrl", "+"]
+    parts = [p.strip() for p in re.split(r"\s*\+\s*(?=.)", key) if p.strip()]
+    return " + ".join(NAMES.get(p.lower(), p.upper()) for p in parts)
+
+
+def plain(text):
+    return re.sub(r"\s+", " ", text.replace("**", "").replace("`", "")).strip()
+
+
+def first_part(text):
+    """Text up to its first ";" or sentence end (". ") outside brackets."""
+    depth = 0
+    for i, c in enumerate(text):
+        depth += {"(": 1, ")": -1}.get(c, 0)
+        if depth == 0 and (c == ";" or text.startswith(". ", i)):
+            return text[:i]
+    return text
+
+
+def rows_for(cell, action, group):
+    desc = plain(first_part(action))
+    cell = re.sub(r"\([^)]*\)", "", cell)  # "(also with `Ctrl`)"
+    out = []
+    # ", " and " · " separate inputs; " / " separates keys that share the words after them
+    for chunk in re.split(r",\s+|\s+·\s+", cell):
+        alts = re.split(r"\s+/\s+", chunk)
+        found = [(KEY.findall(a), KEY.sub(" ", a)) for a in alts]
+        words = plain(found[-1][1]).lower() if found[-1][0] else ""
+        note = ", ".join(n for n in (group, words) if n)
+        for keys, _ in found:
+            for first, last, suffix in keys:
+                text = key_text(first + suffix)
+                if last:  # "`1`–`8`"
+                    text += "–" + key_text(last)
+                out.append(f"{text:<32} → {desc}{f' ({note})' if note else ''}\t\t")
+    return out
+
+
+def main():
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    path, section = sys.argv[1:]
+    rows, inside, group = [], False, ""
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.rstrip("\n")
+            if line.startswith("## "):
+                inside = line[3:].strip() == section
+                group = ""
+            elif not inside:
+                continue
+            elif line.startswith("### "):
+                group = line[4:].strip()
+            elif line.startswith("|"):
+                cells = [c.strip() for c in line.strip().strip("|").split(" | ")]
+                if len(cells) == 2 and "`" in cells[0]:
+                    rows += rows_for(cells[0], cells[1], group)
+    if not rows:
+        sys.exit(1)
+    print("\n".join(dict.fromkeys(rows)))
+
+
+main()

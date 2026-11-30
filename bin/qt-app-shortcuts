@@ -146,7 +146,10 @@ STANDARD_KEYS = {"New": "Ctrl+N", "Open": "Ctrl+O", "Save": "Ctrl+S", "SaveAs": 
 
 
 def declared(src):
-    """Each Shortcut { ... } block: (its keys in Qt form, the code it runs)."""
+    """Each Shortcut { ... } block: (its keys in Qt form, the code it runs, its name).
+    The name is the tooltip that shows the shortcut's key, if there is one: Moonlight
+    writes qsTr("Help") + (helpShortcut.nativeText ? ...) next to Shortcut { id:
+    helpShortcut }. Otherwise it's empty and the row is named after the code."""
     out = []
     for m in re.finditer(r"\bShortcut\s*\{", src):
         i, depth = m.end(), 1
@@ -161,8 +164,11 @@ def declared(src):
         keys += [STANDARD_KEYS[n] for n in re.findall(r"StandardKey\.(\w+)", seq.group(1))
                  if n in STANDARD_KEYS]
         act = re.search(r"\bonActivated:", block)
+        ident = re.search(r"\bid:\s*(\w+)", block)
+        tip = ident and re.search(rf'qsTr\("([^"]+)"\)\s*\+\s*\(\s*{ident.group(1)}\.nativeText\b', src)
         if keys:
-            out.append((list(dict.fromkeys(keys)), block[act.end():] if act else ""))
+            out.append((list(dict.fromkeys(keys)), block[act.end():] if act else "",
+                        tip.group(1) if tip else ""))
     return out
 
 
@@ -251,17 +257,17 @@ def help_rows(pairs, blocks):
     """Rows from the app's own list. A key runs only if the app really declares it (and
     today's rules allow it). Declared keys the list leaves out are added after it, named
     after the code they run."""
-    keys = {canon(k) for ks, _ in blocks for k in ks}
+    keys = {canon(k) for ks, _, _ in blocks for k in ks}
     covered, rows = set(), []
     for text, desc in pairs:
         qts, shown = help_keys(text, keys)
         covered |= {canon(q) for q in qts}
         sends = with_fallbacks([s for s in (send_key(q) for q in qts if canon(q) in keys) if s])
         rows.append(f"{shown:<32} → {desc}\t{'keys' if sends else ''}\t{' '.join(sends)}")
-    for ks, code in blocks:
+    for ks, code, name in blocks:
         left = [k for k in ks if canon(k) not in covered]
         if left:
-            rows.append(row(left, handler_name(code)))
+            rows.append(row(left, name or handler_name(code)))
             covered |= {canon(k) for k in left}
     return rows
 

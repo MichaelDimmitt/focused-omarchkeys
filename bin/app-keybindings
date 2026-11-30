@@ -10,6 +10,8 @@
 #      Chromium web apps (chrome-*):  ~/.config/app-keybindings/chromium.txt
 #      mpv: /usr/share/doc/mpv/input.conf defaults + ~/.config/mpv/input.conf (shown only)
 #      imv: sheets/defaults/imv.txt (its built-in binds) + the [binds] of the config imv reads (shown only)
+#      omasnap: the key tables in its README (readme-shortcuts, shown only)
+#      LibreOffice (libreoffice-*): its key settings + your changes (libreoffice-shortcuts, shown only)
 #      anything else:                 shortcut list compiled into its Qt binary (qt-app-shortcuts),
 #                                     else its GTK shortcuts window (gtk-app-shortcuts, shown only)
 #
@@ -425,6 +427,19 @@ if [[ -z $records ]]; then
       ;;
     imv)
       records=$(imv_bindings)
+      ;;
+    omasnap)
+      # Its program holds no key list; its README has three tables of them
+      title=$(app_name "$class")
+      records=$("$here/readme-shortcuts" /usr/share/doc/omasnap/README.md Controls 2>/dev/null)
+      ;;
+    libreoffice-*)
+      # Every LibreOffice app is one program (soffice.bin); its settings sit next to it
+      title=$(app_name "$class")
+      registry=/usr/lib/libreoffice/share/registry
+      [[ -n $pid ]] && exe=$(readlink -f "/proc/$pid/exe" 2>/dev/null) &&
+        [[ -d ${exe%/program/*}/share/registry ]] && registry="${exe%/program/*}/share/registry"
+      records=$("$here/libreoffice-shortcuts" "${class#libreoffice-}" --registry "$registry" 2>/dev/null)
       ;;
     *)
       exe=""
