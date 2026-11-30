@@ -49,6 +49,9 @@ This repo is **public**. Never commit secrets, the user's email, or personal con
 bin/app-keybindings    bash: finds the focused app, picks one source, shows the menu (or --print)
 bin/qt-app-shortcuts   python: reads the shortcut list compiled into a Qt 6 binary
 bin/app-darkmode       bash: dark/light toggle for the focused app (foot, Chromium); off by default (#14)
+bin/app-keybindings-check  bash: checks everything we rely on still works; --report for after updates
+test/smoke             bash: developer checks (bash -n, shellcheck) + app-keybindings-check
+docs/tech-stack.md     the stack, and whether each tool fits
 sheets/chromium.txt    hand-written cheat sheet (Chromium can't list its own shortcuts)
 install                symlinks into place; to be replaced by `setup` (#2)
 README.md              current README, not yet user-ready (#7)
@@ -58,6 +61,7 @@ README.md              current README, not yet user-ready (#7)
 - `~/.local/bin/app-keybindings` → `bin/app-keybindings`
 - `~/.local/bin/qt-app-shortcuts` → `bin/qt-app-shortcuts`
 - `~/.local/bin/app-darkmode` → `bin/app-darkmode`
+- `~/.local/bin/app-keybindings-check` → `bin/app-keybindings-check`
 - `~/.config/app-keybindings` → `sheets/` (so sheets a user adds land in this repo)
 
 `app-darkmode enable` writes its `SUPER + SHIFT + D` bind to
@@ -142,7 +146,15 @@ adds that bind to the foot and Chromium lists.
 
 ## Testing
 
+`test/smoke` runs everything below that's safe to automate. `app-keybindings-check
+--on-update enable` (off by default) runs the user-facing checks after `omarchy update` via
+`~/.config/omarchy/hooks/post-update.d/`. It prints nothing when all pass. On a failure it writes
+`/tmp/app-keybindings-report.md` (tmpfs, one file, deleted on the next passing run) and prints
+one line saying the user can have their agent send it as an issue, or ignore it. The plugin
+itself never calls an AI or sends anything, and the report never includes config contents.
+
 ```bash
+test/smoke
 bash -n bin/app-keybindings
 app-keybindings -p --class foot                          # foot live source
 app-keybindings -p --class omawrite                      # Qt binary reader (23 shortcuts)

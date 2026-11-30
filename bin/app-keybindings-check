@@ -1,0 +1,201 @@
+#!/bin/bash
+# Check that everything app-keybindings relies on still works, after an Omarchy, Hyprland or
+# app update.
+#
+# Usage: app-keybindings-check                   print every check
+#        app-keybindings-check --report          print nothing if all pass; on a failure write
+#                                                /tmp/app-keybindings-report.md (one file,
+#                                                overwritten, gone on reboot) and print one line
+#        app-keybindings-check --on-update enable|disable
+#                                                run --report after every "omarchy update"
+#                                                (off by default)
+#
+# Safe to run any time: it doesn't open the menu, send keys, reload Hyprland, or touch the
+# clipboard or notifications. Nothing is sent anywhere: the report is only a file.
+
+here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+repo="$(cd "$here/.." && pwd)"
+issues_url="https://github.com/MichaelDimmitt/omarchy-app-keybindings/issues"
+report_file="/tmp/app-keybindings-report.md"
+hook_file="$HOME/.config/omarchy/hooks/post-update.d/app-keybindings-check"
+mode=print
+
+case "$1" in
+  "") ;;
+  --report) mode=report ;;
+  --on-update)
+    case "$2" in
+      enable)
+        mkdir -p "$(dirname "$hook_file")"
+        cat >"$hook_file" <<'EOF'
+# Added by "app-keybindings-check --on-update enable". Remove with "--on-update disable".
+"$HOME/.local/bin/app-keybindings-check" --report || true
+EOF
+        echo "app-keybindings-check will run after every omarchy update"
+        ;;
+      disable)
+        rm -f "$hook_file"
+        echo "app-keybindings-check won't run after omarchy update"
+        ;;
+      *) echo "Usage: app-keybindings-check --on-update enable|disable" >&2; exit 1 ;;
+    esac
+    exit 0
+    ;;
+  *) echo "Unknown argument: $1" >&2; exit 1 ;;
+esac
+
+# Empty config and sheet folders, so the user's own sheets and foot.ini don't change results
+empty=$(mktemp -d)
+trap 'rm -rf "$empty"' EXIT
+
+passed=0 failed=0 skipped=0
+failures=""
+
+pass() {
+  [[ $mode == print ]] && printf '  \e[32mok\e[0m    %s\n' "$1"
+  ((passed++))
+}
+fail() {
+  local detail="${2//$HOME/\~}"
+  [[ $mode == print ]] && printf '  \e[31mFAIL\e[0m  %s\n' "$1" && [[ -n $detail ]] && printf '        %s\n' "$detail"
+  failures+="- **$1**"$'\n'
+  [[ -n $detail ]] && failures+=$'\n```\n'"$detail"$'\n```\n'
+  ((failed++))
+}
+skip() {
+  [[ $mode == print ]] && printf '  \e[33mskip\e[0m  %s (%s)\n' "$1" "$2"
+  ((skipped++))
+}
+section() { [[ $mode == print ]] && echo "$1"; }
+
+# check <name> <command...>: pass if the command succeeds; on failure show what it printed
+check() {
+  local name="$1" out
+  shift
+  if out=$("$@" 2>&1); then pass "$name"; else fail "$name" "$(head -3 <<<"$out")"; fi
+}
+
+# rows <name> <min> <must-contain> <app-keybindings args...>: --print gives at least <min>
+# rows and a row containing <must-contain>
+rows() {
+  local name="$1" min="$2" want="$3" out count
+  shift 3
+  out=$(XDG_CONFIG_HOME="$empty" APP_KEYBINDINGS_DIR="${sheets:-$empty}" "$here/app-keybindings" -p "$@" 2>&1)
+  count=$(grep -c . <<<"$out")
+  if ((count < min)); then
+    fail "$name" "got $count rows, expected at least $min"
+  elif ! grep -qF -- "$want" <<<"$out"; then
+    fail "$name" "no row \"$want\""
+  else
+    pass "$name ($count rows)"
+  fi
+}
+
+has_hyprland() { [[ -n $HYPRLAND_INSTANCE_SIGNATURE ]] && hyprctl version >/dev/null 2>&1; }
+
+# shellcheck disable=SC2329  # called through check
+menu_takes_size() {
+  local file
+  file=$(command -v omarchy-menu-select) || return 1
+  grep -q -- '--width)' "$file" && grep -qE -- '--height[|)]' "$file"
+}
+
+versions() {
+  local pkg
+  for pkg in omarchy hyprland foot python; do
+    printf '%-16s %s\n' "$pkg" "$(pacman -Q "$pkg" 2>/dev/null | cut -d' ' -f2 || echo "not installed")"
+  done
+  printf '%-16s %s\n' kernel "$(uname -r)"
+  printf '%-16s %s\n' app-keybindings "$(git -C "$repo" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+}
+
+if [[ $mode == print ]]; then
+  echo "Versions"
+  versions | sed 's/^/  /'
+fi
+
+section "Commands we call"
+for cmd in hyprctl jq omarchy-menu-select notify-send wl-copy python3; do
+  check "$cmd on PATH" command -v "$cmd"
+done
+check "zstd: python compression.zstd or zstd command" \
+  bash -c 'python3 -I -c "from compression import zstd" || command -v zstd'
+
+section "Formats we parse"
+if has_hyprland; then
+  check "hyprctl activewindow -j has class, pid, address" \
+    bash -c 'hyprctl activewindow -j | jq -e "has(\"class\") and has(\"pid\") and has(\"address\")"'
+  check "hyprctl clients -j has class, pid, address" \
+    bash -c 'hyprctl clients -j | jq -e "type == \"array\" and all(.[]; has(\"class\") and has(\"pid\") and has(\"address\"))"'
+else
+  skip "hyprctl JSON" "no Hyprland session"
+fi
+
+if [[ -f /etc/xdg/foot/foot.ini ]]; then
+  # foot documents its default bindings as "# name=keys" comments; we parse those
+  rows "foot defaults from /etc/xdg/foot/foot.ini" 60 "CTRL + SHIFT + C " --class foot
+else
+  skip "foot defaults" "/etc/xdg/foot/foot.ini missing"
+fi
+
+if command -v omawrite >/dev/null; then
+  # zstd-compressed QML in the binary, with a { key:, desc: } shortcuts list
+  rows "omawrite shortcuts read from its Qt binary" 20 "CTRL + S " --class omawrite
+else
+  skip "omawrite Qt binary" "omawrite not installed"
+fi
+
+sheets="$repo/sheets" rows "web app class chrome-* uses chromium.txt" 20 "CTRL + T " --class chrome-smoke-test
+
+printf 'CTRL + Q → smoke test\n' >"$empty/foot.txt"
+sheets="$empty" rows "a sheet wins over the live source" 1 "CTRL + Q → smoke test" --class foot
+rm "$empty/foot.txt"
+
+section "Omarchy and Hyprland"
+check "omarchy-menu-select takes --width and --height" menu_takes_size
+check "SUPER + SHIFT + K is free in Omarchy's default bindings" \
+  bash -c '! grep -qF "SUPER + SHIFT + K" /usr/share/omarchy/default/hypr/bindings/*.lua'
+check "Omarchy loads ~/.local/state/omarchy/toggles/hypr (app-darkmode)" \
+  grep -q 'omarchy/toggles/hypr' /usr/share/omarchy/default/hypr/toggles.lua
+if has_hyprland; then
+  # The errors quote the user's own config, so they stay out of the report
+  if [[ -z $(hyprctl configerrors 2>&1 | tr -d '[:space:]') ]]; then
+    pass "hyprctl configerrors is empty"
+  else
+    fail "hyprctl configerrors is empty" "(left out: the errors can quote your config; run hyprctl configerrors)"
+  fi
+else
+  skip "hyprctl configerrors" "no Hyprland session"
+fi
+
+if [[ $mode == print ]]; then
+  echo
+  echo "$passed passed, $failed failed, $skipped skipped"
+fi
+
+if ((failed == 0)); then
+  # Fixed now: drop the old report so nothing is left behind
+  [[ $mode == report ]] && rm -f "$report_file"
+  exit 0
+fi
+
+if [[ $mode == report ]]; then
+  {
+    echo "# app-keybindings: $failed check(s) failed after an update"
+    echo
+    echo "To report it, open an issue at $issues_url with this file."
+    echo "Nothing in it is from your config files; read it before sending."
+    echo
+    echo "## Versions"
+    echo
+    echo '```'
+    versions
+    echo '```'
+    echo
+    echo "## Failed checks ($failed failed, $passed passed, $skipped skipped)"
+    echo
+    printf '%s' "$failures"
+  } >"$report_file"
+  echo "app-keybindings: something broke after this update; see $report_file. To report it, have your agent send that file as an issue to $issues_url, or ignore this."
+fi
+exit 1
