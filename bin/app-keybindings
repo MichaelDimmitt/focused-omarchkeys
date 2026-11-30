@@ -9,7 +9,7 @@
 #      foot (and org.omarchy.agent): /etc/xdg/foot/foot.ini defaults + ~/.config/foot/foot.ini
 #      Chromium web apps (chrome-*):  ~/.config/app-keybindings/chromium.txt
 #      mpv: /usr/share/doc/mpv/input.conf defaults + ~/.config/mpv/input.conf (shown only)
-#      imv: its built-in binds + the [binds] of the config imv reads (shown only)
+#      imv: sheets/defaults/imv.txt (its built-in binds) + the [binds] of the config imv reads (shown only)
 #      anything else:                 shortcut list compiled into its Qt binary (qt-app-shortcuts)
 #
 # Picking a row in the menu runs that shortcut in the window (#17). Records are
@@ -271,67 +271,27 @@ imv_key_text() {
   key_text="$out"
 }
 
-# imv's built-in binds, as compiled into imv 5.0.1 (the man page's list is out of date:
-# the binary also has [ and ], and no Ctrl+r). app-keybindings-check notices if they change.
-imv_defaults() {
-  cat <<'EOF'
-q	Quit
-<Left>	Previous image
-<bracketleft>	Previous image
-<Right>	Next image
-<bracketright>	Next image
-gg	Go to first image
-<Shift+G>	Go to last image
-j	Pan down
-k	Pan up
-h	Pan left
-l	Pan right
-x	Close current image
-f	Toggle fullscreen
-d	Toggle overlay
-p	Print current image to stdout
-<Up>	Zoom in
-<Shift+plus>	Zoom in
-i	Zoom in
-<Down>	Zoom out
-<minus>	Zoom out
-o	Zoom out
-c	Center image
-s	Next scaling mode
-<Shift+S>	Next upscaling mode
-a	Zoom to actual size
-r	Reset zoom and pan
-<period>	Next frame (for animations)
-<space>	Pause/play animations
-t	Start slideshow/increase delay by 1 second
-<Shift+T>	Stop slideshow/decrease delay by 1 second
-EOF
-}
-
-# imv: its built-in binds with the [binds] of the first config it finds on top (imv reads
-# only that one). A "# comment" line right above a bind describes it. With
-# suppress_default_binds = true, only the config's binds.
+# imv: its built-in binds (sheets/defaults/imv.txt: the one-letter ones can't be read from
+# the binary) with the [binds] of the first config imv finds on top (imv reads only that
+# one). Both are in imv's config format; a "# comment" line right above a bind describes it.
+# With suppress_default_binds = true, only the config's binds.
 imv_bindings() {
-  local config="" file
+  local config="" file files=()
   for file in "${imv_config:-}" "${XDG_CONFIG_HOME:-$HOME/.config}/imv/config" \
     "$HOME/.config/imv/config" "$HOME/.imv_config" "$HOME/.imv/config" \
     /usr/local/etc/imv_config /etc/imv_config; do
     [[ -n $file && -f $file ]] && { config="$file"; break; }
   done
+  if [[ -z $config ]] || ! grep -qiE '^[[:space:]]*suppress_default_binds[[:space:]]*=[[:space:]]*true' "$config"; then
+    files+=("$here/../sheets/defaults/imv.txt")
+  fi
+  [[ -n $config ]] && files+=("$config")
   declare -A desc=()
   local -a order=()
-  local line key text section="" comment="" suppress=false
-  if [[ -n $config ]] && grep -qiE '^[[:space:]]*suppress_default_binds[[:space:]]*=[[:space:]]*true' "$config"; then
-    suppress=true
-  fi
-  if [[ $suppress == false ]]; then
-    while IFS=$'\t' read -r key text; do
-      imv_key_text "$key"
-      order+=("$key_text")
-      desc[$key_text]="$text"
-    done < <(imv_defaults)
-  fi
-  if [[ -n $config ]]; then
+  local line key text section comment
+  for file in "${files[@]}"; do
+    [[ -f $file ]] || continue
+    section="" comment=""
     while IFS= read -r line || [[ -n $line ]]; do
       line="${line#"${line%%[![:space:]]*}"}"
       if [[ $line =~ ^\[([a-z]+)\] ]]; then
@@ -350,8 +310,8 @@ imv_bindings() {
         desc[$key_text]="$text"
       fi
       comment=""
-    done <"$config"
-  fi
+    done <"$file"
+  done
   for key in "${order[@]}"; do
     printf '%-32s → %s\t\t\n' "$key" "${desc[$key]}"
   done

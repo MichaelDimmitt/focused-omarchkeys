@@ -29,7 +29,7 @@ One source is used per app, first match wins:
    - **mpv** (video player): mpv's default list, `/usr/share/doc/mpv/input.conf`, with
      your `~/.config/mpv/input.conf` on top (a key set to `ignore` there is left out).
      Shown only (🚫) for now.
-   - **imv** (image viewer): imv's built-in keys, then the `[binds]` of the one config file
+   - **imv** (image viewer): imv's built-in keys (written out in `sheets/defaults/imv.txt`), then the `[binds]` of the one config file
      imv reads (Omarchy's is `~/.config/imv/config`), each described by the `#` line above
      it. With `suppress_default_binds = true` only that file's keys show. Shown only (🚫).
      Two-key sequences show with a space: `G G` is g, then g.
