@@ -2,7 +2,7 @@
 # Open every installed app app-keybindings knows about on one workspace, to show people the
 # menu (focus a window, press SUPER + SHIFT + K) and to check everything at a glance.
 #
-# Usage: app-keybindings-demo [workspace]   open the apps (default: the first empty workspace)
+# Usage: app-keybindings-demo [workspace]   open the apps on an empty workspace (default: the first one)
 #        app-keybindings-demo --close       close the windows the last demo opened, only those
 #
 # Prints a table of each window: its class and how many rows the menu shows, or "not found".
@@ -27,11 +27,15 @@ if [[ $1 == --close ]]; then
 fi
 
 workspace="$1"
+[[ -z $workspace || $workspace =~ ^[0-9]+$ ]] || { echo "Usage: app-keybindings-demo [workspace] | --close" >&2; exit 1; }
+# Always a clean workspace: the first one with no windows, or the one given if it has none
+used=$(hyprctl workspaces -j | jq -r '.[] | select(.windows > 0) | .id')
 if [[ -z $workspace ]]; then
-  used=$(hyprctl workspaces -j | jq -r '.[] | select(.windows > 0) | .id')
   for workspace in $(seq 1 99); do grep -qx "$workspace" <<<"$used" || break; done
+elif grep -qx "$workspace" <<<"$used"; then
+  echo "Workspace $workspace has windows. Give an empty one, or leave it out to use the first empty one." >&2
+  exit 1
 fi
-[[ $workspace =~ ^[0-9]+$ ]] || { echo "Usage: app-keybindings-demo [workspace] | --close" >&2; exit 1; }
 
 # An image for imv and omasnap: Omarchy's current background, else any theme background
 image=$(readlink -f ~/.config/omarchy/current/background 2>/dev/null)
