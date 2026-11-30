@@ -65,6 +65,12 @@ everyday name, not its program name:
 
 Then press `super shift k` in that app's window.
 
+## Menu width
+
+The menu is as wide as the app's longest row, so rows aren't cut off. It's never narrower
+than 800 and never wider than 1400 (or 90% of the screen, on a small one). A row longer
+than that ends in "…": Omarchy's menu can't wrap rows or show them in full on hover.
+
 ## Words used here
 
 - **Qt** (said "cute"): a toolkit programmers use to build app windows: buttons, menus, text
