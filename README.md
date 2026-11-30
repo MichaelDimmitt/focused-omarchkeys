@@ -25,8 +25,11 @@ One source is used per app, first match wins:
      Chromium can't list its own shortcuts.
    - **Anything else:** `bin/qt-app-shortcuts` reads the shortcut list compiled into the
      focused window's program. Qt 6 apps (omawrite and other Omarchy apps) keep their QML
-     zstd-compressed inside the binary; this finds the `{ key: …, desc: … }` list their
-     shortcuts dialog uses, or falls back to bare `Shortcut { sequence: … }` declarations.
+     zstd-compressed inside the binary. This finds the list the app shows in its own
+     shortcuts window (omawrite's `Ctrl+/`, or `?` in Hype, Monologue, Omacut and signed).
+     Shortcuts the app has but leaves out of that list are added after it, named after
+     the code they run (`backend.redo()` → "Redo"). omacalc has no list, so all its rows
+     are named that way. A row runs only if its key is one the app really declares.
 
 If nothing matches, a notification names the file to create and the same text is copied to the
 clipboard, since notifications can't be copied from.
@@ -35,8 +38,8 @@ clipboard, since notifications can't be copied from.
 
 - **Qt** (said "cute"): a toolkit programmers use to build app windows: buttons, menus, text
   boxes. It's a name, not an abbreviation: the "Q" was picked because its creators liked how
-  the letter looked, and the "t" stands for "toolkit". Omarchy's own apps (omawrite, and
-  probably Hype, Monologue and Omacut) are built with Qt 6, so they all store their shortcut
+  the letter looked, and the "t" stands for "toolkit". Omarchy's own apps (omawrite, Hype,
+  Monologue, Omacut, signed, omacalc) are built with Qt 6, so they all store their shortcut
   lists the same way, and `qt-app-shortcuts` can read any of them.
 - **QML**: the language Qt apps use to describe their windows. The shortcut lists are
   written in it.

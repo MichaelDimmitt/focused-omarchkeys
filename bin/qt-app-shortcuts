@@ -2,9 +2,12 @@
 """Print keyboard shortcuts embedded in a Qt Quick app binary.
 
 Qt 6 stores QML sources zstd-compressed inside the binary. This looks for the
-shortcut list Omarchy-style apps show in their shortcuts dialog
-({ key: "Ctrl+S", desc: "Save" }). If there is none, it falls back to bare
-Shortcut { sequence: ... } declarations, which have no descriptions.
+shortcut list Omarchy-style apps show in their shortcuts window: omawrite's
+{ key: "Ctrl+S", desc: "Save" }, Omacut's { keys: "Ctrl S", action: "Export" }, or
+nested lists like Hype's [["Ctrl+N", "New presentation"], ...]. Keys from those lists
+run only if the app declares them in a Shortcut { sequence: ... }. Declared shortcuts
+the list leaves out (or all of them, if there's no list) are added after it, named
+after the code they run (onActivated: backend.redo() -> "Redo").
 
 Usage: qt-app-shortcuts <binary>
        qt-app-shortcuts --sheet <file>
@@ -134,6 +137,135 @@ def row(keys, desc):
     return f"{text:<32} → {desc}\t{'keys' if sends else ''}\t{' '.join(sends)}"
 
 
+# Qt's named standard keys (sequences: [StandardKey.Open]) as they are on Linux
+STANDARD_KEYS = {"New": "Ctrl+N", "Open": "Ctrl+O", "Save": "Ctrl+S", "SaveAs": "Ctrl+Shift+S",
+                 "Close": "Ctrl+W", "Quit": "Ctrl+Q", "Undo": "Ctrl+Z", "Redo": "Ctrl+Shift+Z",
+                 "Cut": "Ctrl+X", "Copy": "Ctrl+C", "Paste": "Ctrl+V", "Find": "Ctrl+F",
+                 "SelectAll": "Ctrl+A", "Print": "Ctrl+P", "ZoomIn": "Ctrl++",
+                 "ZoomOut": "Ctrl+-", "Refresh": "F5", "HelpContents": "F1"}
+
+
+def declared(src):
+    """Each Shortcut { ... } block: (its keys in Qt form, the code it runs)."""
+    out = []
+    for m in re.finditer(r"\bShortcut\s*\{", src):
+        i, depth = m.end(), 1
+        while depth and i < len(src):
+            depth += {"{": 1, "}": -1}.get(src[i], 0)
+            i += 1
+        block = src[m.end():i - 1]
+        seq = re.search(r"\bsequences?:\s*(\[[^\]]*\]|\"[^\"]+\"|StandardKey\.\w+)", block)
+        if not seq:
+            continue
+        keys = re.findall(r'"([^"]+)"', seq.group(1))
+        keys += [STANDARD_KEYS[n] for n in re.findall(r"StandardKey\.(\w+)", seq.group(1))
+                 if n in STANDARD_KEYS]
+        act = re.search(r"\bonActivated:", block)
+        if keys:
+            out.append((list(dict.fromkeys(keys)), block[act.end():] if act else ""))
+    return out
+
+
+def words(name):
+    return re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name).lower()
+
+
+def handler_name(code):
+    """'backend.redo()' -> 'Redo', 'win.closeSafely()' -> 'Close safely',
+    'shortcutsOverlay.open()' -> 'Open shortcuts overlay'."""
+    calls = [c for c in re.findall(r"([A-Za-z_][\w.]*)\s*\(", code)
+             if c.split(".")[-1] not in ("if", "function", "pause", "String")]
+    if not calls:
+        return "(no description)"
+    *owner, method = calls[0].split(".")
+    text = words(method)
+    if method in ("open", "close", "show", "hide", "toggle") and owner and owner[-1] not in ("win", "root"):
+        text += " " + words(owner[-1])
+    return text[:1].upper() + text[1:]
+
+
+def help_lists(src):
+    """The list an app shows in its own shortcuts window, as (key text, description):
+    { keys: "Ctrl S", action: "Export" } objects, or lists of string lists like
+    [["Ctrl+N", "New presentation"], ...] (a row may hold several pairs). Bare
+    sequences: ["Tab", "Shift+Tab"] lists aren't nested, so they don't match."""
+    pairs = re.findall(r'\{\s*keys?:\s*"([^"]+)"\s*,\s*(?:action|desc|description):\s*"([^"]+)"\s*\}', src)
+    string = r'"(?:[^"\\]|\\.)*"'
+    inner = rf"\[\s*{string}(?:\s*,\s*{string})*\s*\]"
+    for outer in re.finditer(rf"\[\s*{inner}(?:\s*,\s*{inner}){{2,}}\s*,?\s*\]", src):
+        for arr in re.findall(inner, outer.group(0)):
+            s = re.findall(r'"((?:[^"\\]|\\.)*)"', arr)
+            if len(s) % 2 == 0:
+                pairs += zip(s[0::2], s[1::2])
+    return pairs
+
+
+# Key names apps write in their shortcuts window, to Qt's names
+HELP_NAMES = {"esc": "Escape", "page up": "PgUp", "page down": "PgDown", "pgdn": "PgDown",
+              "ctrl": "Ctrl", "shift": "Shift", "alt": "Alt", "return": "Return",
+              "enter": "Enter", "space": "Space", "delete": "Delete", "tab": "Tab",
+              "home": "Home", "end": "End", "pgup": "PgUp", "pgdown": "PgDown",
+              "up": "Up", "down": "Down", "left": "Left", "right": "Right"}
+DISPLAY = {"Escape": "ESCAPE", "PgUp": "PAGE UP", "PgDown": "PAGE DOWN"}
+
+
+ARROWS = {"←": ["Left"], "→": ["Right"], "↑": ["Up"], "↓": ["Down"], "−": ["-"],
+          "arrows": ["Left", "Right", "Up", "Down"]}
+
+
+def help_keys(text, declared_keys):
+    """Key text as an app writes it in its shortcuts window -> (Qt keys, display text).
+    "Ctrl+Page Up", "Ctrl Shift O", "← →", "Arrows" and shorthand like "Ctrl+Up / Down"
+    (Ctrl carries over when the app declares Ctrl+Down; "Ctrl+Space / F5" stays F5)."""
+    text = re.sub(r"(?i)\bpage (up|down)\b", lambda m: "Page" + m.group(1).title(), text.strip())
+    names = {"pageup": "PgUp", "pagedown": "PgDown", **HELP_NAMES}
+    qts, shown, carry = [], [], []
+    for alt in text.split(" / "):
+        parts = [names.get(p.lower(), p) for p in re.split(r"\+(?=.)|\s+", alt) if p]
+        mods = [p for p in parts if p in MODS]
+        keys = [p for p in parts if p not in MODS]
+        for name in (n for k in keys for n in ARROWS.get(k.lower(), [k])):
+            qt = "+".join(mods + [name])
+            if not mods and carry and canon("+".join(carry + [name])) in declared_keys:
+                qt = "+".join(carry + [name])
+            qts.append(qt)
+        carry = mods or carry
+        prefix = "".join(DISPLAY.get(m, m.upper()) + " + " for m in mods)
+        shown.append(prefix + " / ".join(DISPLAY.get(k, k.upper()) for k in keys))
+    return qts, " / ".join(shown)
+
+
+# Keys that need Shift to type: "Shift+?" and "?" are the same key
+SHIFTED = set('?+_:"<>{}|~!@#$%^&*()')
+
+
+def canon(qt):
+    """Qt key -> a form that compares equal however it's spelled (Esc/Escape, Return/Enter)."""
+    *mods, name = [p.strip() for p in SPLIT.split(qt)]
+    name = {"Esc": "Escape", "Enter": "Return", "Del": "Delete"}.get(name, name)
+    mods = frozenset(mods) - ({"Shift"} if name in SHIFTED else set())
+    return (mods, name.lower() if len(name) == 1 else name)
+
+
+def help_rows(pairs, blocks):
+    """Rows from the app's own list. A key runs only if the app really declares it (and
+    today's rules allow it). Declared keys the list leaves out are added after it, named
+    after the code they run."""
+    keys = {canon(k) for ks, _ in blocks for k in ks}
+    covered, rows = set(), []
+    for text, desc in pairs:
+        qts, shown = help_keys(text, keys)
+        covered |= {canon(q) for q in qts}
+        sends = with_fallbacks([s for s in (send_key(q) for q in qts if canon(q) in keys) if s])
+        rows.append(f"{shown:<32} → {desc}\t{'keys' if sends else ''}\t{' '.join(sends)}")
+    for ks, code in blocks:
+        left = [k for k in ks if canon(k) not in covered]
+        if left:
+            rows.append(row(left, handler_name(code)))
+            covered |= {canon(k) for k in left}
+    return rows
+
+
 def main():
     if len(sys.argv) == 3 and sys.argv[1] == "--sheet":
         return sheet(sys.argv[2])
@@ -154,10 +286,9 @@ def main():
         for key, desc in re.findall(r'\{\s*key:\s*"([^"]+)"\s*,\s*desc:\s*"([^"]+)"\s*\}', src):
             rows.append(row(key.split(" / "), desc))
     if not rows:
-        for src in sources:
-            for seq in re.findall(r'sequences?:\s*(\[[^\]]*\]|"[^"]+")', src):
-                keys = re.findall(r'"([^"]+)"', seq)
-                rows.append(row(keys, "(no description)"))
+        pairs = [p for src in sources for p in help_lists(src)]
+        blocks = [b for src in sources for b in declared(src)]
+        rows = help_rows(pairs, blocks)
 
     if not rows:
         sys.exit(1)
