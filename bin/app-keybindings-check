@@ -159,6 +159,32 @@ for app in hype monologue omacut signed; do
   fi
 done
 
+if [[ -f /usr/share/doc/mpv/input.conf ]]; then
+  # mpv's default bindings, documented as "#KEY command # description" lines (#24)
+  rows "mpv defaults from /usr/share/doc/mpv/input.conf" 150 "SPACE                            → toggle pause" --class mpv
+else
+  skip "mpv defaults" "mpv not installed"
+fi
+
+# imv's built-in binds are a list in app-keybindings (imv_defaults). The binary keeps its
+# <...> keys as text, so check they are still there, in the same order (#24)
+# shellcheck disable=SC2329  # called through check
+imv_defaults_match() {
+  local bin want got
+  bin=$(command -v imv-wayland || command -v imv-x11) || return 1
+  want=$(sed -n '/^imv_defaults()/,/^EOF/p' "$here/app-keybindings" | grep -oE '^<[^>]+>' | tr '\n' ' ')
+  got=$(grep -aoE '<[A-Za-z][A-Za-z+]*>' "$bin" | tr '\n' ' ')
+  [[ -n $want && " $got" == *" $want"* ]] || { echo "binary has: $got"; return 1; }
+}
+if command -v imv-wayland >/dev/null || command -v imv-x11 >/dev/null; then
+  check "imv's built-in binds match its binary" imv_defaults_match
+  : >"$empty/imv_config"
+  imv_config="$empty/imv_config" rows "imv built-in binds" 30 "G G                              → Go to first image" --class imv
+  rm "$empty/imv_config"
+else
+  skip "imv built-in binds" "imv not installed"
+fi
+
 sheets="$repo/sheets" rows "web app class chrome-* uses chromium.txt" 20 "CTRL + T " --class chrome-smoke-test
 
 # Sheet rows get keys to send (#17), checked without sending anything: a page key, the

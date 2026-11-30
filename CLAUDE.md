@@ -96,6 +96,20 @@ adds that bind to the foot and Chromium lists.
         `/etc/xdg/foot/foot.ini` defaults (documented there as `# name=keys` comments) with
         `~/.config/foot/foot.ini` on top. Sections: key-bindings, search-bindings, url-bindings.
       - `chromium`, `Chromium`, `chrome-*` (Omarchy web apps): `sheets/chromium.txt`.
+      - `mpv` (#24): `/usr/share/doc/mpv/input.conf` (a copy of the list baked into mpv:
+        lines after `#default-bindings start` that start with `#` and no space,
+        `#KEY command # description`; no description → the command) with
+        `${XDG_CONFIG_HOME:-~/.config}/mpv/input.conf` on top. Same key (compared as
+        display text) replaces the default; `ignore` removes it. `{encode}`-style mode rows
+        are skipped. `Q` is shown `SHIFT + Q`, `g-m` is `G M`, mouse names become
+        `LEFT CLICK`, `SCROLL UP`, etc. All rows 🚫 (running them is #25).
+      - `imv` (#24): `imv_defaults` in the script (imv 5.0.1's compiled-in binds; the man
+        page's list is out of date: the binary has `[`/`]` and no `Ctrl+r`), then the
+        `[binds]` of the first config imv finds (`$imv_config`, `~/.config/imv/config`,
+        `~/.imv_config`, `~/.imv/config`, `/usr/local/etc/imv_config`, `/etc/imv_config`).
+        A `#` line right above a bind describes it. `suppress_default_binds = true` → only
+        the config's binds. `gg` → `G G` (author's choice: vim's style, in our capitals),
+        `<bracketleft>` → `[`. All rows 🚫.
       - Anything else: `/proc/<pid>/exe` (or `command -v <class>`) → `qt-app-shortcuts`.
         It reads the list from the app's own shortcuts window (omawrite `{ key, desc }`,
         Omacut `{ keys, action }`, Hype/Monologue/signed nested `[["Ctrl+N", "New"], …]`).
@@ -171,6 +185,10 @@ adds that bind to the foot and Chromium lists.
   `wtype`, that's wtype's tiny keymap, and keys it didn't type (`0`, `equal`) fail with
   `key not found`. Test picking rows with the real keyboard, not `wtype`. Keys that need
   Shift to type (`plus`) are never found.
+- **imv's built-in binds can't all be read from the binary.** `/usr/bin/imv` is a shell
+  script that runs `imv-wayland` or `imv-x11`. Its `<...>` keys are plain text there (the
+  check compares them, in order, with `imv_defaults`), but one-letter keys are too short to
+  find, and `/etc/imv_config` is a sample that suppresses the defaults, not the defaults.
 - **Testing the missing-sheet path overwrites the user's clipboard.** Don't run it without asking.
 
 ## Testing
@@ -189,6 +207,8 @@ app-keybindings -p --class foot                          # foot live source
 app-keybindings -p --class omawrite                      # Qt binary reader (23 shortcuts)
 app-keybindings -p --class chrome-chatgpt.com__-Default  # web app → chromium.txt
 app-keybindings -p --class org.omarchy.agent             # → foot
+app-keybindings -p --class mpv                           # mpv defaults + your input.conf (187 rows)
+app-keybindings -p --class imv                           # imv built-ins + ~/.config/imv/config (35 rows)
 printf 'CTRL + Q → test\n' > sheets/foot.txt && app-keybindings -p --class foot; rm sheets/foot.txt  # sheet wins
 hyprctl dispatch 'hl.dsp.exec_cmd("~/.local/bin/app-keybindings")'; sleep 1.5; pgrep -af omarchy-menu-select; omarchy menu close
 ```

@@ -8,6 +8,8 @@
 #   2. the app's live source:
 #      foot (and org.omarchy.agent): /etc/xdg/foot/foot.ini defaults + ~/.config/foot/foot.ini
 #      Chromium web apps (chrome-*):  ~/.config/app-keybindings/chromium.txt
+#      mpv: /usr/share/doc/mpv/input.conf defaults + ~/.config/mpv/input.conf (shown only)
+#      imv: its built-in binds + the [binds] of the config imv reads (shown only)
 #      anything else:                 shortcut list compiled into its Qt binary (qt-app-shortcuts)
 #
 # Picking a row in the menu runs that shortcut in the window (#17). Records are
@@ -126,6 +128,235 @@ foot_bindings() {
   done
 }
 
+# One key press in our display style, for mpv and imv. Sets $key_text.
+# $1 is the key name, $2 the modifiers already written ("CTRL + "), $3 "keysym" for imv's
+# xkb names (bracketleft, Page_Up), otherwise mpv's names (PGUP, KP_ADD, MBTN_LEFT).
+press_text() {
+  local name="$1" mods="$2" style="$3"
+  if [[ ${#name} == 1 ]]; then
+    # One character: a capital letter is typed with Shift
+    if [[ $name == [A-Z] ]]; then
+      [[ $mods == *SHIFT* ]] || mods+="SHIFT + "
+    fi
+    name=${name^^}
+  elif [[ $style == keysym ]]; then
+    case "$name" in
+      bracketleft) name='[' ;; bracketright) name=']' ;; braceleft) name='{' ;; braceright) name='}' ;;
+      parenleft) name='(' ;; parenright) name=')' ;; less) name='<' ;; greater) name='>' ;;
+      plus) name='+' ;; minus) name='-' ;; equal) name='=' ;; underscore) name='_' ;;
+      period) name='.' ;; comma) name=',' ;; colon) name=':' ;; semicolon) name=';' ;;
+      slash) name='/' ;; backslash) name="\\" ;; question) name='?' ;; exclam) name='!' ;;
+      apostrophe) name="'" ;; quotedbl) name='"' ;; grave) name='`' ;; asciitilde) name='~' ;;
+      numbersign) name='#' ;; dollar) name='$' ;; percent) name='%' ;; ampersand) name='&' ;;
+      asterisk) name='*' ;; at) name='@' ;; bar) name='|' ;; asciicircum) name='^' ;;
+      Return) name=ENTER ;; Escape) name=ESCAPE ;; BackSpace) name=BACKSPACE ;;
+      Prior|Page_Up) name="PAGE UP" ;; Next|Page_Down) name="PAGE DOWN" ;;
+      *) name=${name^^}; name=${name//_/ } ;;
+    esac
+  else
+    name=${name^^}
+    case "$name" in
+      ESC) name=ESCAPE ;; BS) name=BACKSPACE ;; DEL) name=DELETE ;; INS) name=INSERT ;;
+      SHARP) name='#' ;; CLOSE_WIN) name="CLOSE WINDOW" ;;
+      MBTN_LEFT) name="LEFT CLICK" ;; MBTN_LEFT_DBL) name="DOUBLE CLICK" ;;
+      MBTN_RIGHT) name="RIGHT CLICK" ;; MBTN_RIGHT_DBL) name="RIGHT DOUBLE CLICK" ;;
+      MBTN_MID) name="MIDDLE CLICK" ;; MBTN_MID_DBL) name="MIDDLE DOUBLE CLICK" ;;
+      MBTN_BACK) name="MOUSE BACK" ;; MBTN_FORWARD) name="MOUSE FORWARD" ;;
+      WHEEL_*) name="SCROLL ${name#WHEEL_}" ;;
+      KP_ADD) name="KEYPAD +" ;; KP_SUBTRACT) name="KEYPAD -" ;; KP_MULTIPLY) name="KEYPAD *" ;;
+      KP_DIVIDE) name="KEYPAD /" ;; KP_DEC) name="KEYPAD ." ;;
+      KP_*) name="KEYPAD ${name#KP_}" ;;
+      KP[0-9]) name="KEYPAD ${name#KP}" ;;
+    esac
+    name=${name//PGUP/PAGE UP}
+    name=${name//PGDWN/PAGE DOWN}
+    name=${name//_/ }
+  fi
+  key_text="$mods$name"
+}
+
+# Modifier names, both apps
+mod_text() {
+  case "${1,,}" in
+    ctrl|control) printf 'CTRL' ;; shift) printf 'SHIFT' ;; alt|mod1) printf 'ALT' ;;
+    meta|super|logo|mod4) printf 'SUPER' ;; *) return 1 ;;
+  esac
+}
+
+# mpv's key ("Ctrl+Shift+LEFT", "Alt++", "Q", "g-m") in our style. Sets $key_text.
+mpv_key_text() {
+  local key="$1" out="" press mods part
+  local -a presses=()
+  # "g-m" is g, then m. A lone "-" or "Alt+-" is the minus key.
+  while [[ $key =~ ^(.*[^+])-(.+)$ ]]; do
+    presses=("${BASH_REMATCH[2]}" "${presses[@]}")
+    key="${BASH_REMATCH[1]}"
+  done
+  presses=("$key" "${presses[@]}")
+  for press in "${presses[@]}"; do
+    mods=""
+    # Split off modifiers: "Alt++" is Alt and "+"
+    while [[ $press =~ ^([^+]+)\+(.+)$ ]] && part=$(mod_text "${BASH_REMATCH[1]}"); do
+      mods+="$part + "
+      press="${BASH_REMATCH[2]}"
+    done
+    press_text "$press" "$mods" mpv
+    out+="${out:+ }$key_text"
+  done
+  key_text="$out"
+}
+
+# mpv: the default bindings (the doc copy of the list baked into mpv) with the user's
+# input.conf on top. A default line is "#KEY command # description"; "# " starts a real
+# comment. Rows for other modes ("{encode}") and "ignore" rows are left out; "ignore" in the
+# user's file removes that key.
+mpv_bindings() {
+  local defaults=/usr/share/doc/mpv/input.conf
+  local user="${XDG_CONFIG_HOME:-$HOME/.config}/mpv/input.conf"
+  declare -A desc=()
+  local -a order=()
+  local file line key rest cmd text started
+  for file in "$defaults" "$user"; do
+    [[ -f $file ]] || continue
+    started=false
+    [[ $file == "$user" ]] && started=true
+    while IFS= read -r line || [[ -n $line ]]; do
+      if [[ $file == "$defaults" ]]; then
+        [[ $line == '#default-bindings start' ]] && { started=true; continue; }
+        [[ $started == true && $line =~ ^\#([^[:space:]#].*)$ ]] || continue
+        line="${BASH_REMATCH[1]}"
+      else
+        line="${line#"${line%%[![:space:]]*}"}"
+        [[ -z $line || $line == \#* ]] && continue
+      fi
+      read -r key rest <<<"$line"
+      [[ -z $key || $rest == \{* ]] && continue
+      cmd="${rest%% #*}"
+      cmd="${cmd%"${cmd##*[![:space:]]}"}"
+      text="$cmd"
+      [[ $rest == *' #'* ]] && text="${rest#* #}" && text="${text# }"
+      mpv_key_text "$key"
+      if [[ $cmd == ignore ]]; then
+        unset 'desc[$key_text]'
+        continue
+      fi
+      [[ -v desc[$key_text] ]] || order+=("$key_text")
+      desc[$key_text]="$text"
+    done <"$file"
+  done
+  for key in "${order[@]}"; do
+    [[ -v desc[$key] ]] && printf '%-32s → %s\t\t\n' "$key" "${desc[$key]}"
+  done
+}
+
+# imv's key ("gg", "<Shift+G>", "<bracketleft>") in our style. Sets $key_text.
+imv_key_text() {
+  local key="$1" out="" press mods part
+  while [[ -n $key ]]; do
+    mods=""
+    if [[ $key =~ ^\<([^>]+)\>(.*)$ ]]; then
+      press="${BASH_REMATCH[1]}"
+      key="${BASH_REMATCH[2]}"
+      while [[ $press =~ ^([^+]+)\+(.+)$ ]] && part=$(mod_text "${BASH_REMATCH[1]}"); do
+        mods+="$part + "
+        press="${BASH_REMATCH[2]}"
+      done
+    else
+      press="${key:0:1}"
+      key="${key:1}"
+    fi
+    press_text "$press" "$mods" keysym
+    out+="${out:+ }$key_text"
+  done
+  key_text="$out"
+}
+
+# imv's built-in binds, as compiled into imv 5.0.1 (the man page's list is out of date:
+# the binary also has [ and ], and no Ctrl+r). app-keybindings-check notices if they change.
+imv_defaults() {
+  cat <<'EOF'
+q	Quit
+<Left>	Previous image
+<bracketleft>	Previous image
+<Right>	Next image
+<bracketright>	Next image
+gg	Go to first image
+<Shift+G>	Go to last image
+j	Pan down
+k	Pan up
+h	Pan left
+l	Pan right
+x	Close current image
+f	Toggle fullscreen
+d	Toggle overlay
+p	Print current image to stdout
+<Up>	Zoom in
+<Shift+plus>	Zoom in
+i	Zoom in
+<Down>	Zoom out
+<minus>	Zoom out
+o	Zoom out
+c	Center image
+s	Next scaling mode
+<Shift+S>	Next upscaling mode
+a	Zoom to actual size
+r	Reset zoom and pan
+<period>	Next frame (for animations)
+<space>	Pause/play animations
+t	Start slideshow/increase delay by 1 second
+<Shift+T>	Stop slideshow/decrease delay by 1 second
+EOF
+}
+
+# imv: its built-in binds with the [binds] of the first config it finds on top (imv reads
+# only that one). A "# comment" line right above a bind describes it. With
+# suppress_default_binds = true, only the config's binds.
+imv_bindings() {
+  local config="" file
+  for file in "${imv_config:-}" "${XDG_CONFIG_HOME:-$HOME/.config}/imv/config" \
+    "$HOME/.config/imv/config" "$HOME/.imv_config" "$HOME/.imv/config" \
+    /usr/local/etc/imv_config /etc/imv_config; do
+    [[ -n $file && -f $file ]] && { config="$file"; break; }
+  done
+  declare -A desc=()
+  local -a order=()
+  local line key text section="" comment="" suppress=false
+  if [[ -n $config ]] && grep -qiE '^[[:space:]]*suppress_default_binds[[:space:]]*=[[:space:]]*true' "$config"; then
+    suppress=true
+  fi
+  if [[ $suppress == false ]]; then
+    while IFS=$'\t' read -r key text; do
+      imv_key_text "$key"
+      order+=("$key_text")
+      desc[$key_text]="$text"
+    done < <(imv_defaults)
+  fi
+  if [[ -n $config ]]; then
+    while IFS= read -r line || [[ -n $line ]]; do
+      line="${line#"${line%%[![:space:]]*}"}"
+      if [[ $line =~ ^\[([a-z]+)\] ]]; then
+        section="${BASH_REMATCH[1]}" comment=""
+        continue
+      fi
+      if [[ $line == \#* ]]; then
+        comment="${line#\#}" comment="${comment# }"
+        continue
+      fi
+      if [[ $section == binds && $line =~ ^([^[:space:]=]+)[[:space:]]*=[[:space:]]*(.*)$ ]]; then
+        key="${BASH_REMATCH[1]}"
+        text="${comment:-${BASH_REMATCH[2]}}"
+        imv_key_text "$key"
+        [[ -v desc[$key_text] ]] || order+=("$key_text")
+        desc[$key_text]="$text"
+      fi
+      comment=""
+    done <"$config"
+  fi
+  for key in "${order[@]}"; do
+    printf '%-32s → %s\t\t\n' "$key" "${desc[$key]}"
+  done
+}
+
 # Send foot-style keys ("Control+Shift+c") to the window, a key press and release.
 # Tries each key in turn and stops at the first one Hyprland can send.
 send_keys() {
@@ -182,6 +413,12 @@ if [[ -z $records ]]; then
       # chrome-* covers Omarchy web apps, which run in Chromium app windows
       title="Chromium"
       records=$(sheet_for chromium)
+      ;;
+    mpv)
+      records=$(mpv_bindings)
+      ;;
+    imv)
+      records=$(imv_bindings)
       ;;
     *)
       exe=""
