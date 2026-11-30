@@ -22,6 +22,8 @@ This repo is **public**. Never commit secrets, the user's email, or personal con
    decisions from it go into #3/#6.
    **Discussion #12** records the direction: plugin now, proposing it to Omarchy is a long-term
    idea only. Keep bash + `omarchy-menu-select`; do a small #1, then #5/#6 before polish.
+   **Discussion #15**: `app-darkmode` (#14) is outside the original intent. Kept by the author's
+   choice, but it's a revert candidate if it holds up a merge (#1, #12). The revert steps are there.
 1. **#1 Package as an Omarchy plugin.** Do this next: it decides the architecture (keep bash +
    `omarchy-menu-select`, or rebuild the UI as a QML `panel`) and everything else builds on it.
    Bring the options to the author before building; don't pick alone.
