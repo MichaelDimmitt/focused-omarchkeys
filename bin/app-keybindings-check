@@ -185,6 +185,28 @@ else
   skip "imv built-in binds" "imv not installed"
 fi
 
+# GTK apps: the shortcuts window's layout is GtkBuilder XML in the binary (#24). Nautilus
+# sets some keys in its code, so those are in sheets/defaults/nautilus.txt: check it still
+# covers every item. Evince keeps its keys in a table the reader follows (F → Fit page).
+# shellcheck disable=SC2329  # called through check
+gtk_items_have_keys() {
+  local missing
+  missing=$("$here/gtk-app-shortcuts" "$(command -v "$1")" --defaults "$repo/sheets/defaults/$1.txt" --missing 2>&1) ||
+    { echo "gtk-app-shortcuts failed: $(tail -1 <<<"$missing")"; return 1; }
+  [[ -z $missing ]] || { echo "no key for: $(tr '\n' ' ' <<<"$missing")"; return 1; }
+}
+if command -v nautilus >/dev/null; then
+  rows "Nautilus shortcuts window read from its binary" 45 "CTRL + C                         → Copy" --class org.gnome.Nautilus
+  check "every Nautilus shortcut has a key (sheets/defaults/nautilus.txt)" gtk_items_have_keys nautilus
+else
+  skip "Nautilus shortcuts window" "nautilus not installed"
+fi
+if command -v evince >/dev/null; then
+  rows "Evince shortcuts window and key table read from its binary" 60 "F                                → Fit page" --class org.gnome.Evince
+else
+  skip "Evince shortcuts window" "evince not installed"
+fi
+
 sheets="$repo/sheets" rows "web app class chrome-* uses chromium.txt" 20 "CTRL + T " --class chrome-smoke-test
 
 # Sheet rows get keys to send (#17), checked without sending anything: a page key, the

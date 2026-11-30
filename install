@@ -2,6 +2,7 @@
 # Symlink app-keybindings into place. Safe to re-run.
 #   ~/.local/bin/app-keybindings   -> bin/app-keybindings
 #   ~/.local/bin/qt-app-shortcuts  -> bin/qt-app-shortcuts
+#   ~/.local/bin/gtk-app-shortcuts -> bin/gtk-app-shortcuts
 #   ~/.local/bin/app-darkmode      -> bin/app-darkmode (off until "app-darkmode enable")
 #   ~/.local/bin/app-keybindings-check -> bin/app-keybindings-check
 #   ~/.config/app-keybindings      -> sheets/
@@ -22,6 +23,7 @@ link() {
 mkdir -p ~/.local/bin ~/.config
 link "$repo/bin/app-keybindings" ~/.local/bin/app-keybindings
 link "$repo/bin/qt-app-shortcuts" ~/.local/bin/qt-app-shortcuts
+link "$repo/bin/gtk-app-shortcuts" ~/.local/bin/gtk-app-shortcuts
 link "$repo/bin/app-darkmode" ~/.local/bin/app-darkmode
 link "$repo/bin/app-keybindings-check" ~/.local/bin/app-keybindings-check
 link "$repo/sheets" ~/.config/app-keybindings

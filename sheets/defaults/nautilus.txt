@@ -1,0 +1,23 @@
+# Nautilus (Files) 51.1: keys for the items in its shortcuts window that name only an
+# action, not a key. Nautilus sets these in its code (gtk_application_set_accels_for_action),
+# so they can't be read from the binary like the rest of its list. Written by hand from the
+# 51.1 binary. If a later Nautilus lists these keys itself, the live list replaces this file.
+#
+# Format: action-name key [key ...], in GTK's own key syntax. Read by gtk-app-shortcuts
+# --defaults, only for items whose key isn't found in the app.
+
+app.clone-window          <Primary>n
+app.help                  F1
+app.quit                  <Primary>q
+app.preferences           <Primary>comma
+app.shortcuts             <Control>question  # set by libadwaita, not Nautilus
+win.new-tab               <control>t
+win.open-tab-overview     <shift><control>o
+win.close-current-view    <control>w
+win.undo                  <control>z
+win.redo                  <shift><control>z
+win.tab-move-left         <shift><control>Page_Up
+win.tab-move-right        <shift><control>Page_Down
+win.current-location-menu F10
+win.restore-tab           <shift><control>t
+win.toggle-sidebar        F9

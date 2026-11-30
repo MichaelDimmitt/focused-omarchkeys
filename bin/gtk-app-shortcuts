@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+"""Print the shortcuts a GTK app lists in its shortcuts window.
+
+The window's layout is GtkBuilder XML stored as plain text in the app's binary: GTK's
+GtkShortcutsWindow (GtkShortcutsShortcut items, e.g. Evince) or libadwaita's
+AdwShortcutsDialog (AdwShortcutsItem items, e.g. Nautilus). An item's "accelerator" can
+hold several keys separated by spaces ("Return <Primary>O": two keys, one action).
+
+Some items have only an "action-name" (win.open): GTK fills in their key at run time from
+what the app set in its code. If the app keeps those keys in a table of strings
+("win.open", "<Ctrl>O", NULL, ...), as Evince does, the table is read from the binary by
+following its pointers. Otherwise they come from --defaults FILE, lines of
+"action-name key [key ...]" in GTK's own key syntax (# starts a comment).
+
+Usage: gtk-app-shortcuts <binary> [--defaults FILE] [--missing]
+Output: "key<TAB>description" lines, one per key, in the window's order. key is a GTK
+accelerator ("<Primary><Shift>N", "Page_Up") or a touchpad gesture ("gesture-pinch").
+Items whose key isn't found are left out. Exit 1 if no shortcuts window is found.
+--missing prints, instead, the action-name of each item whose key isn't found.
+"""
+import re
+import struct
+import sys
+import xml.etree.ElementTree as ET
+
+ITEMS = ("GtkShortcutsShortcut", "AdwShortcutsItem")
+# One GTK key: modifiers, then a key name or one printable character
+ACCEL = re.compile(rb"(?:<[A-Za-z]+>)*(?:[A-Za-z0-9_]+|[!-~])")
+
+
+def interfaces(data):
+    """Each GtkBuilder file in the binary that lays out a shortcuts window."""
+    for m in re.finditer(rb"<interface[ >].*?</interface>", data, re.S):
+        chunk = m.group(0)
+        if any(item.encode() in chunk for item in ITEMS):
+            try:
+                yield ET.fromstring(chunk.decode("utf-8", "replace"))
+            except ET.ParseError:
+                continue
+
+
+class Elf:
+    """Just enough of a 64-bit little-endian ELF file to follow pointers to strings."""
+
+    def __init__(self, data):
+        self.data = data
+        self.loads = []
+        self.rela = {}
+        if data[:5] != b"\x7fELF\x02" or data[5] != 1:
+            return
+        phoff, = struct.unpack_from("<Q", data, 0x20)
+        phentsize, phnum = struct.unpack_from("<HH", data, 0x36)
+        for i in range(phnum):
+            p = struct.unpack_from("<IIQQQQQQ", data, phoff + i * phentsize)
+            if p[0] == 1:  # PT_LOAD: (file offset, address, size in file, executable)
+                self.loads.append((p[2], p[3], p[5], bool(p[1] & 1)))
+        # Pointers in a position-independent binary: RELR keeps the address in the file
+        # itself; RELA keeps it in the relocation (R_X86_64_RELATIVE, type 8)
+        shoff, = struct.unpack_from("<Q", data, 0x28)
+        shentsize, shnum = struct.unpack_from("<HH", data, 0x3A)
+        for i in range(shnum):
+            sh = struct.unpack_from("<IIQQQQIIQQ", data, shoff + i * shentsize)
+            if sh[1] == 4:  # SHT_RELA
+                for k in range(sh[5] // 24):
+                    off, info, addend = struct.unpack_from("<QQq", data, sh[4] + k * 24)
+                    if info & 0xFFFFFFFF == 8:
+                        self.rela[off] = addend
+
+    def offset(self, addr):
+        for off, start, size, _ in self.loads:
+            if start <= addr < start + size:
+                return addr - start + off
+        return None
+
+    def addr(self, offset):
+        for off, start, size, _ in self.loads:
+            if off <= offset < off + size:
+                return offset - off + start
+        return None
+
+    def pointer(self, at):
+        """The address stored at file offset `at` (0 for NULL)."""
+        if at + 8 > len(self.data):
+            return None
+        value, = struct.unpack_from("<Q", self.data, at)
+        if value == 0 and at in self.rela:
+            value = self.rela[at]
+        return value
+
+    def string(self, addr):
+        """The string at `addr`, if it's in data (not code)."""
+        for off, start, size, code in self.loads:
+            if start <= addr < start + size:
+                if code:
+                    return None
+                at = addr - start + off
+                break
+        else:
+            return None
+        end = self.data.find(b"\0", at)
+        return self.data[at:end] if end >= 0 else None
+
+    def slots(self, text):
+        """File offsets of pointers to the string `text`."""
+        found = []
+        for m in re.finditer(b"\0" + re.escape(text) + b"\0", self.data):
+            addr = self.addr(m.start() + 1)
+            if addr is None:
+                continue
+            packed = struct.pack("<Q", addr)
+            at = self.data.find(packed)
+            while at >= 0:
+                if at % 8 == 0:
+                    found.append(at)
+                at = self.data.find(packed, at + 1)
+            found += [off for off, a in self.rela.items() if a == addr]
+        return found
+
+
+def table_keys(elf, action):
+    """Keys for `action` from a { "action", "key", ..., NULL } string table, if any."""
+    for at in elf.slots(action.encode()):
+        keys = []
+        at += 8
+        while (value := elf.pointer(at)):
+            text = elf.string(value)
+            if not text or not ACCEL.fullmatch(text):
+                keys = []
+                break
+            keys.append(text.decode())
+            at += 8
+        if keys:
+            return keys
+    return []
+
+
+def read_defaults(path):
+    keys = {}
+    if path:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                words = line.split("#", 1)[0].split()
+                if len(words) >= 2:
+                    keys[words[0]] = words[1:]
+    return keys
+
+
+def props(element):
+    return {p.get("name"): (p.text or "").strip() for p in element.findall("property")}
+
+
+def rows(root, elf, defaults):
+    """(key, description, action) in the window's order. key is None if not found."""
+    group = ""
+
+    def walk(element):
+        nonlocal group
+        cls = element.get("class") or ""
+        p = props(element) if element.tag == "object" else {}
+        if cls == "GtkShortcutsGroup":
+            # Classic window: a group's title says where its keys work ("Presentation mode")
+            group = p.get("title", "")
+        if cls in ITEMS and p.get("direction", "") not in ("2", "rtl"):
+            title = p.get("title", "")
+            desc = f"{title} ({group})" if group and title else title
+            kind = p.get("shortcut-type", "accelerator")
+            if kind.startswith("gesture-"):
+                keys = [kind]
+            elif p.get("accelerator"):
+                keys = p["accelerator"].split()
+            elif p.get("action-name"):
+                action = p["action-name"]
+                keys = table_keys(elf, action) or defaults.get(action, [])
+            else:
+                keys = []
+            for key in keys:
+                yield key, desc, None
+            if not keys:
+                yield None, desc, p.get("action-name", "")
+        for child in element:
+            yield from walk(child)
+
+    yield from walk(root)
+
+
+def main():
+    args = sys.argv[1:]
+    missing = "--missing" in args
+    if missing:
+        args.remove("--missing")
+    defaults_path = None
+    if len(args) == 3 and args[1] == "--defaults":
+        defaults_path = args[2]
+        args = args[:1]
+    if len(args) != 1:
+        print("Usage: gtk-app-shortcuts <binary> [--defaults FILE] [--missing]", file=sys.stderr)
+        return 2
+    data = open(args[0], "rb").read()
+    elf = Elf(data)
+    defaults = read_defaults(defaults_path)
+    found = False
+    for root in interfaces(data):
+        for key, desc, action in rows(root, elf, defaults):
+            found = True
+            if missing and key is None:
+                print(action or desc)
+            elif not missing and key is not None:
+                print(f"{key}\t{desc}")
+    return 0 if found else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

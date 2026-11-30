@@ -33,6 +33,13 @@ One source is used per app, first match wins:
      imv reads (Omarchy's is `~/.config/imv/config`), each described by the `#` line above
      it. With `suppress_default_binds = true` only that file's keys show. Shown only (🚫).
      Two-key sequences show with a space: `G G` is g, then g.
+   - **GTK apps with a shortcuts window** (Files and Document Viewer, see below):
+     `bin/gtk-app-shortcuts` reads the window's layout, which is stored as plain text in the
+     program. Some items there name only an action, not a key. Document Viewer keeps those
+     keys in a table in the program, which is read too. Files sets them in its code, so
+     they're written out in `sheets/defaults/nautilus.txt`. A section title is added in
+     brackets when the app has one per group ("Toggle black screen (Presentation mode)").
+     Shown only (🚫). Tried for any app the Qt reader finds nothing in.
    - **Anything else:** `bin/qt-app-shortcuts` reads the shortcut list compiled into the
      focused window's program. Qt 6 apps (omawrite and other Omarchy apps) keep their QML
      zstd-compressed inside the binary. This finds the list the app shows in its own
@@ -43,6 +50,20 @@ One source is used per app, first match wins:
 
 If nothing matches, a notification names the file to create and the same text is copied to the
 clipboard, since notifications can't be copied from.
+
+## Opening these apps
+
+Press `super space`, type the app's name, and press Enter. The launcher shows the app's
+everyday name, not its program name:
+
+- Nautilus → type **Files**
+- Evince → type **Document Viewer**
+- mpv → **mpv Media Player** (or open a video)
+- imv isn't in the launcher; it opens when you open a picture.
+- Omarchy's own apps (omawrite, Hype, Monologue, Omacut, signed, omacalc) and Chromium
+  show under their own names.
+
+Then press `super shift k` in that app's window.
 
 ## Words used here
 
@@ -60,6 +81,16 @@ clipboard, since notifications can't be copied from.
 - **imv**: the image viewer Omarchy opens pictures with (short for "image viewer"). Like mpv
   it's keyboard-driven with no menus. Its default keys are built into the program, so they're
   written out in `sheets/defaults/imv.txt`; your own imv keys are read from its config file.
+- **GTK**: another toolkit for building app windows, the one GNOME's apps use (it started
+  as the "GIMP Toolkit"). GTK apps describe a window's layout in an XML file kept inside
+  the program, and the shortcuts window is one of those, so its list can be read.
+- **libadwaita**: an add-on to GTK 4 with GNOME's newer window parts. Its shortcuts dialog
+  replaces GTK's older shortcuts window; Files uses the new one, Document Viewer the old.
+- **Nautilus**: the file manager Omarchy opens folders with. Its window class is
+  `org.gnome.Nautilus`, but it's called **Files** in the app launcher and
+  in its own window, so the menu is titled "Files keybindings".
+- **Evince**: the PDF and document viewer Omarchy opens PDFs with. It's called **Document
+  Viewer** in the app launcher, and the menu is titled "Document Viewer keybindings".
 - **Cheat sheet**: a hand-written text file listing an app's shortcuts, one
   `KEYS → description` per line, for apps that can't list their own (like Chromium).
 - **Defaults file** (`sheets/defaults/`): a hand-written list of an app's built-in keys, used
