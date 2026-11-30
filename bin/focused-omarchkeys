@@ -1,7 +1,8 @@
 #!/bin/bash
 # Show keybindings for the app in the focused window, in an Omarchy search menu.
 #
-# Usage: focused-omarchkeys [--print|-p] [--class <class>]
+# Usage: focused-omarchkeys [--print|-p] [--class <class>] [--pid <pid>]
+#        (--pid: the window's process, for focused-omarchkeys-check's test terminal)
 #        focused-omarchkeys setup|uninstall|bind ["KEYS"]|unbind   (see focused-omarchkeys-setup)
 #
 # Sources, first match wins (one source is used, they are not merged):
@@ -22,7 +23,8 @@
 # window with Hyprland's send_key_state; kind "darkmode" runs app-darkmode; no kind means
 # the row can only be shown, and the menu marks it with 🚫. --print shows the display only.
 #
-# Deferred: detecting tmux / herdr / nvim running inside a terminal.
+# Inside foot, the apps running in it (tmux, herdr, nvim) come first, innermost first, and
+# the rows of the apps around them are tagged "(tmux)", "(foot)" (#6). Shown only.
 
 here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 case "${1:-}" in
@@ -32,11 +34,13 @@ sheets_dir="${FOCUSED_OMARCHKEYS_DIR:-$HOME/.config/focused-omarchkeys}"  # your
 repo_sheets="$here/../sheets"  # shipped with focused-omarchkeys
 print_only=false
 class=""
+pid_given=""
 
 while (($#)); do
   case "$1" in
     --print|-p) print_only=true ;;
     --class) shift; class="$1" ;;
+    --pid) shift; pid_given="$1" ;;
     *) echo "Unknown argument: $1" >&2; exit 1 ;;
   esac
   shift
@@ -54,6 +58,7 @@ else
   IFS=$'\t' read -r pid address < <(hyprctl clients -j 2>/dev/null |
     jq -r --arg c "$class" 'first(.[] | select(.class == $c) | [(.pid | tostring), .address]) // empty | @tsv')
 fi
+[[ -n $pid_given ]] && pid="$pid_given" address=""
 
 # Turn foot's "Control+Shift+c" into "CTRL + SHIFT + C"
 foot_key_text() {
@@ -407,6 +412,183 @@ sheet_for() {
   "$here/qt-app-shortcuts" --sheet "$file" 2>/dev/null || grep -v -E '^[[:space:]]*(#|$)' "$file"
 }
 
+# The process in the foreground of the terminal that process $1 is on (its tty's foreground
+# process group, field 8 of /proc/<pid>/stat), or nothing
+foreground_of() {
+  local stat
+  stat=$(<"/proc/$1/stat") 2>/dev/null || return 1
+  read -ra fields <<<"${stat##*) }"
+  [[ ${fields[5]} =~ ^[1-9][0-9]*$ && -d /proc/${fields[5]} ]] && printf '%s' "${fields[5]}"
+}
+
+# A child of process $1 in the same process group (field 5 of /proc/<pid>/stat), or nothing
+group_child() {
+  local stat c pgrp
+  stat=$(<"/proc/$1/stat") 2>/dev/null || return 1
+  read -ra fields <<<"${stat##*) }"
+  pgrp=${fields[2]}
+  for c in $(pgrep -P "$1"); do
+    stat=$(<"/proc/$c/stat") 2>/dev/null || continue
+    read -ra fields <<<"${stat##*) }"
+    [[ ${fields[2]} == "$pgrp" ]] && { printf '%s' "$c"; return 0; }
+  done
+  return 1
+}
+
+# A process's arguments, one per array item. Sets $args.
+proc_args() {
+  mapfile -d '' -t args <"/proc/$1/cmdline" 2>/dev/null
+}
+
+# The apps running inside a terminal window (#6), outermost first, as "name pid" lines: tmux
+# and herdr (and what runs in their focused pane), and nvim. tmux and herdr panes don't run
+# under the terminal (they belong to their server), so each is asked which pane its client
+# shows.
+inside_apps() {
+  local p child name sock_args session tty pane depth
+  child=$(pgrep -P "$1" | head -1) || return
+  p=$(foreground_of "$child") || return
+  for ((depth = 0; depth < 6; depth++)); do
+    name=$(<"/proc/$p/comm") 2>/dev/null || return
+    # "foot -e bash -c 'tmux attach'": a shell without job control keeps the terminal and
+    # runs tmux in its own process group, so look at its children in that group. (A
+    # background job of an interactive shell is in a group of its own, so it's skipped.)
+    case "$name" in
+      tmux*|herdr|nvim) ;;
+      *) p=$(group_child "$p") || return; continue ;;
+    esac
+    case "$name" in
+      tmux*)
+        # The client's own -L/-S picks the server; its terminal names the client
+        proc_args "$p"
+        sock_args=()
+        for ((i = 0; i < ${#args[@]}; i++)); do
+          case "${args[i]}" in
+            -L|-S) sock_args=("${args[i]}" "${args[i + 1]}") ;;
+            -L?*|-S?*) sock_args=("${args[i]:0:2}" "${args[i]:2}") ;;
+          esac
+        done
+        tty=$(readlink "/proc/$p/fd/0") || return
+        echo "tmux $p"
+        pane=$(timeout 2 tmux "${sock_args[@]}" display -p -c "$tty" '#{pane_pid}' 2>/dev/null) || return
+        p=$(foreground_of "$pane") || return
+        ;;
+      herdr)
+        proc_args "$p"
+        session=""
+        for ((i = 0; i < ${#args[@]}; i++)); do
+          [[ ${args[i]} == --session ]] && session="${args[i + 1]}"
+          [[ ${args[i]} == --session=* ]] && session="${args[i]#--session=}"
+        done
+        echo "herdr $p"
+        p=$(timeout 2 herdr ${session:+--session "$session"} pane process-info --current 2>/dev/null |
+          jq -r '.result.process_info.foreground_process_group_id // empty') || return
+        [[ $p =~ ^[0-9]+$ && -d /proc/$p ]] || return
+        ;;
+      nvim)
+        echo "nvim $p"
+        return
+        ;;
+      *) return ;;
+    esac
+  done
+}
+
+# nvim's key ("<C-W>j", "<Space>ff", "<M-S-Up>") in our style. Sets $key_text.
+nvim_key_text() {
+  local key="$1" out="" press mods part
+  while [[ -n $key ]]; do
+    mods=""
+    if [[ $key =~ ^\<([^<>]+)\>(.*)$ ]]; then
+      press="${BASH_REMATCH[1]}"
+      key="${BASH_REMATCH[2]}"
+      while [[ $press =~ ^([CSMADT])-(.+)$ ]]; do
+        case "${BASH_REMATCH[1]}" in
+          C) mods+="CTRL + " ;; S) mods+="SHIFT + " ;; M|A|T) mods+="ALT + " ;; D) mods+="SUPER + " ;;
+        esac
+        press="${BASH_REMATCH[2]}"
+      done
+      # nvim can't tell CTRL + W from CTRL + w
+      [[ ${#press} == 1 && $mods == *CTRL* ]] && press="${press,,}"
+      if ((${#press} > 1)); then
+        case "$press" in
+          lt) press='<' ;; Bar) press='|' ;; Bslash) press="\\" ;; Space) press=SPACE ;;
+          CR|Enter|Return) press=ENTER ;; Esc) press=ESCAPE ;; BS) press=BACKSPACE ;; Del) press=DELETE ;;
+          LeftMouse) press="LEFT CLICK" ;; RightMouse) press="RIGHT CLICK" ;; MiddleMouse) press="MIDDLE CLICK" ;;
+          2-LeftMouse) press="DOUBLE CLICK" ;;
+          ScrollWheel*) press="SCROLL ${press#ScrollWheel}" ;;
+          k[0-9]) press="KEYPAD ${press#k}" ;;
+          k[A-Z]*) press="KEYPAD ${press#k}" ;;
+        esac
+        # "PageUp" → "PAGE UP"
+        press=$(sed -E 's/([a-z])([A-Z0-9])/\1 \2/g' <<<"$press")
+        press=${press^^}
+      fi
+    else
+      press="${key:0:1}"
+      key="${key:1}"
+    fi
+    press_text "$press" "$mods" keysym
+    out+="${out:+ }$key_text"
+  done
+  key_text="$out"
+}
+
+# A running nvim's mappings, asked over its socket (every nvim listens on
+# $XDG_RUNTIME_DIR/nvim.<pid>.0; the window's nvim may be a UI for an --embed child that
+# holds it). Normal mode first, then the other modes, tagged. Keys for the open file first,
+# as they win. A mapping without a description shows its command. Shown only (#25).
+nvim_bindings() {
+  local pid="$1" sock="" q lua mode lhs text tag
+  for q in "$pid" $(pgrep -P "$pid"); do
+    [[ -S ${XDG_RUNTIME_DIR:-/tmp}/nvim.$q.0 ]] && { sock="${XDG_RUNTIME_DIR:-/tmp}/nvim.$q.0"; break; }
+  done
+  [[ -n $sock ]] || return
+  # One line of Lua (it goes inside a luaeval() string): mode, key, text per line
+  lua='(function() local out, seen = {}, {}
+for _, m in ipairs({"n", "x", "o", "i", "c", "t"}) do
+  local maps = vim.api.nvim_buf_get_keymap(0, m)
+  vim.list_extend(maps, vim.api.nvim_get_keymap(m))
+  for _, k in ipairs(maps) do
+    local lhs = vim.fn.keytrans(k.lhsraw or k.lhs)
+    local text = (k.desc ~= nil and k.desc ~= "") and k.desc or (k.rhs or "")
+    if text == "" then text = "(Lua function)" end
+    if not lhs:find("^<Plug>") and not lhs:find("^<SNR>") and not seen[m .. lhs] then
+      seen[m .. lhs] = true
+      table.insert(out, m .. "\t" .. lhs .. "\t" .. (text:gsub("[\t\n]", " ")))
+    end
+  end
+end
+return table.concat(out, "\n") end)()'
+  timeout 3 nvim --clean -n -i NONE --server "$sock" --remote-expr "luaeval('${lua//$'\n'/ }')" 2>/dev/null |
+    while IFS=$'\t' read -r mode lhs text; do
+      [[ -n $lhs ]] || continue
+      case "$mode" in
+        n) tag="" ;; x) tag=" (visual)" ;; o) tag=" (after an operator)" ;; i) tag=" (insert)" ;;
+        c) tag=" (command line)" ;; t) tag=" (terminal)" ;;
+      esac
+      nvim_key_text "$lhs"
+      printf '%-32s → %s\t\t\n' "$key_text" "$text$tag"
+    done
+}
+
+# Rows for an app found inside a terminal: your sheet for it (tmux.txt) wins, else its live
+# source. tmux and herdr: Omarchy's own menus for them, which read their config. Shown only:
+# their rows need the prefix pressed first (#19).
+inside_records() {
+  sheet_for "$1" && return
+  case "$1" in
+    tmux) omarchy-menu-tmux-keybindings --print 2>/dev/null | sed 's/$/\t\t/' ;;
+    herdr) omarchy-menu-herdr-keybindings --print 2>/dev/null | sed 's/$/\t\t/' ;;
+    nvim) nvim_bindings "$2" ;;
+  esac
+}
+
+# Add " (<app>)" to the display text of each row
+tag_rows() {
+  awk -F '\t' -v OFS='\t' -v tag=" ($1)" 'NF { $1 = $1 tag; print }'
+}
+
 if [[ -z $class ]]; then
   notify-send "App keybindings" "No focused window"
   exit 1
@@ -475,6 +657,30 @@ if [[ -n $records && -f ${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/toggles/hy
       ;;
   esac
 fi
+
+# Apps running inside the terminal (#6): the innermost app's rows first, then each app around
+# it, out to the terminal, each tagged with its name. With nothing inside, the terminal's rows
+# are unchanged.
+case "$class" in
+  foot|footclient|org.omarchy.agent)
+    if [[ -n $pid && -n $records ]]; then
+      mapfile -t inside < <(inside_apps "$pid")
+      combined="" names=""
+      for ((n = ${#inside[@]} - 1; n >= 0; n--)); do
+        read -r app app_pid <<<"${inside[n]}"
+        rows=$(inside_records "$app" "$app_pid")
+        [[ -n $rows ]] || continue
+        [[ -n $combined ]] && rows=$(tag_rows "$app" <<<"$rows")
+        combined+="${combined:+$'\n'}$rows"
+        names+="${names:+ in }$app"
+      done
+      if [[ -n $combined ]]; then
+        records="$combined"$'\n'"$(tag_rows "$title" <<<"$records")"
+        title="$names in $title"
+      fi
+    fi
+    ;;
+esac
 
 if [[ -z $records ]]; then
   msg="No keybindings found for the app with window class \"$class\". Add $sheets_dir/$class.txt"

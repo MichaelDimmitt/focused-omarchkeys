@@ -290,6 +290,35 @@ printf 'CTRL + Q → smoke test\n' >"$empty/foot.txt"
 sheets="$empty" rows "a sheet wins over the live source" 1 "CTRL + Q → smoke test" --class foot
 rm "$empty/foot.txt"
 
+# Apps inside a terminal (#6): nvim in tmux, on a tmux server of our own, with a tmux client
+# on a pretend terminal (script) standing in for foot. No window opens. herdr isn't checked:
+# a test session would go in your herdr's session list.
+if command -v tmux >/dev/null && command -v nvim >/dev/null && command -v script >/dev/null &&
+  command -v omarchy-menu-tmux-keybindings >/dev/null; then
+  tmux_check=(tmux -L "focused-omarchkeys-check-$$" -f /dev/null)
+  "${tmux_check[@]}" new-session -d -s check 'nvim --clean -n -i NONE'
+  # "attach || true", like "foot -e bash -c 'tmux attach || tmux new'": the shell stays in
+  # front and tmux runs under it
+  sleep 5 | script -qfec "bash -c '${tmux_check[*]} attach -t check || true'" /dev/null >/dev/null 2>&1 &
+  term=$!
+  sleep 1
+  rows "nvim's mappings, asked over its socket" 5 ":help Y-default" --class foot --pid "$term"
+  rows "tmux's keys, tagged, after nvim's" 5 "PREFIX " --class foot --pid "$term"
+  rows "foot's keys, tagged, last" 60 "CTRL + SHIFT + C " --class foot --pid "$term"
+  out=$(XDG_CONFIG_HOME="$empty" FOCUSED_OMARCHKEYS_DIR="$empty" "$here/focused-omarchkeys" -p --class foot --pid "$term" 2>&1)
+  if [[ $(head -1 <<<"$out") != *"(tmux)"* && $(grep -c '(tmux)$' <<<"$out") -gt 5 && $(tail -1 <<<"$out") == *"(foot)" ]]; then
+    pass "nested apps: innermost first, outer rows tagged"
+  else
+    fail "nested apps: innermost first, outer rows tagged" "$(head -1 <<<"$out")"
+  fi
+  "${tmux_check[@]}" kill-server 2>/dev/null
+  rm -f "${TMUX_TMPDIR:-/tmp}/tmux-$UID/focused-omarchkeys-check-$$"
+  kill "$term" 2>/dev/null
+  wait "$term" 2>/dev/null
+else
+  skip "apps inside a terminal" "needs tmux, nvim, script and omarchy-menu-tmux-keybindings"
+fi
+
 section "Omarchy and Hyprland"
 if command -v omarchy >/dev/null; then
   check "manifest.json passes omarchy plugin validate" omarchy plugin validate "$repo"

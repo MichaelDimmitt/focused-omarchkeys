@@ -27,6 +27,12 @@ One source is used per app, first match wins:
 2. **The app's live source:**
    - **foot** (also `org.omarchy.agent`, which is foot running Claude Code): parsed from
      `/etc/xdg/foot/foot.ini` defaults with `~/.config/foot/foot.ini` on top.
+     If tmux, herdr or nvim runs inside, their rows come first (see below).
+   - **Inside foot** (#6): **tmux** and **herdr** from Omarchy's own menus for them
+     (`omarchy-menu-tmux-keybindings --print`, `omarchy-menu-herdr-keybindings --print`), which
+     read your tmux and herdr config. **nvim**: asked from the running nvim over its socket,
+     every mode (normal first), with a description where the mapping has one, else its
+     command. A sheet named after the program (`tmux.txt`, `nvim.txt`) wins. Shown only (🚫).
    - **Chromium and Omarchy web apps** (`chromium`, `chrome-*`): `sheets/chromium.txt`.
      Chromium can't list its own shortcuts.
    - **mpv** (video player): mpv's default list, `/usr/share/doc/mpv/input.conf`, with
@@ -74,7 +80,8 @@ One source is used per app, first match wins:
 - **gliff**: no key list; its README names one key, `Shift+Esc`, which can be changed.
 - **Moonlight's streaming keys** (`Ctrl+Alt+Shift+Q` and others) only appear inside help
   sentences, so only its two window shortcuts show.
-- **Superwhisper**'s settings window is a terminal app running in foot, which is #6.
+- **Superwhisper**'s settings window, **cliamp**, **disktree**: terminal apps running in foot
+  under a window class of their own. Not read yet (#45).
 
 If nothing matches, a notification names the file to create and the same text is copied to the
 clipboard, since notifications can't be copied from.
