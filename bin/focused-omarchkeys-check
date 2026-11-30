@@ -1,23 +1,23 @@
 #!/bin/bash
-# Check that everything app-keybindings relies on still works, after an Omarchy, Hyprland or
+# Check that everything focused-omarchkeys relies on still works, after an Omarchy, Hyprland or
 # app update.
 #
-# Usage: app-keybindings-check                   print every check
-#        app-keybindings-check --report          print nothing if all pass; on a failure write
-#                                                /tmp/app-keybindings-report.md (one file,
-#                                                overwritten, gone on reboot) and print one line
-#        app-keybindings-check --on-update enable|disable
-#                                                run --report after every "omarchy update"
-#                                                (off by default)
+# Usage: focused-omarchkeys-check                  print every check
+#        focused-omarchkeys-check --report         print nothing if all pass; on a failure write
+#                                                  /tmp/focused-omarchkeys-report.md (one file,
+#                                                  overwritten, gone on reboot) and print one line
+#        focused-omarchkeys-check --on-update enable|disable
+#                                                  run --report after every "omarchy update"
+#                                                  (off by default)
 #
 # Safe to run any time: it doesn't open the menu, send keys, reload Hyprland, or touch the
 # clipboard or notifications. Nothing is sent anywhere: the report is only a file.
 
 here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 repo="$(cd "$here/.." && pwd)"
-issues_url="https://github.com/MichaelDimmitt/omarchy-app-keybindings/issues"
-report_file="/tmp/app-keybindings-report.md"
-hook_file="$HOME/.config/omarchy/hooks/post-update.d/app-keybindings-check"
+issues_url="https://github.com/MichaelDimmitt/focused-omarchkeys/issues"
+report_file="/tmp/focused-omarchkeys-report.md"
+hook_file="$HOME/.config/omarchy/hooks/post-update.d/focused-omarchkeys-check"
 mode=print
 
 case "$1" in
@@ -28,16 +28,16 @@ case "$1" in
       enable)
         mkdir -p "$(dirname "$hook_file")"
         cat >"$hook_file" <<'EOF'
-# Added by "app-keybindings-check --on-update enable". Remove with "--on-update disable".
-"$HOME/.local/bin/app-keybindings-check" --report || true
+# Added by "focused-omarchkeys-check --on-update enable". Remove with "--on-update disable".
+"$HOME/.local/bin/focused-omarchkeys-check" --report || true
 EOF
-        echo "app-keybindings-check will run after every omarchy update"
+        echo "focused-omarchkeys-check will run after every omarchy update"
         ;;
       disable)
         rm -f "$hook_file"
-        echo "app-keybindings-check won't run after omarchy update"
+        echo "focused-omarchkeys-check won't run after omarchy update"
         ;;
-      *) echo "Usage: app-keybindings-check --on-update enable|disable" >&2; exit 1 ;;
+      *) echo "Usage: focused-omarchkeys-check --on-update enable|disable" >&2; exit 1 ;;
     esac
     exit 0
     ;;
@@ -75,12 +75,12 @@ check() {
   if out=$("$@" 2>&1); then pass "$name"; else fail "$name" "$(head -3 <<<"$out")"; fi
 }
 
-# rows <name> <min> <must-contain> <app-keybindings args...>: --print gives at least <min>
+# rows <name> <min> <must-contain> <focused-omarchkeys args...>: --print gives at least <min>
 # rows and a row containing <must-contain>
 rows() {
   local name="$1" min="$2" want="$3" out count
   shift 3
-  out=$(XDG_CONFIG_HOME="$empty" APP_KEYBINDINGS_DIR="${sheets:-$empty}" "$here/app-keybindings" -p "$@" 2>&1)
+  out=$(XDG_CONFIG_HOME="$empty" FOCUSED_OMARCHKEYS_DIR="${sheets:-$empty}" "$here/focused-omarchkeys" -p "$@" 2>&1)
   count=$(grep -c . <<<"$out")
   if ((count < min)); then
     fail "$name" "got $count rows, expected at least $min"
@@ -106,7 +106,7 @@ versions() {
     printf '%-16s %s\n' "$pkg" "$(pacman -Q "$pkg" 2>/dev/null | cut -d' ' -f2 || echo "not installed")"
   done
   printf '%-16s %s\n' kernel "$(uname -r)"
-  printf '%-16s %s\n' app-keybindings "$(git -C "$repo" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+  printf '%-16s %s\n' focused-omarchkeys "$(git -C "$repo" rev-parse --short HEAD 2>/dev/null || echo unknown)"
 }
 
 if [[ $mode == print ]]; then
@@ -289,7 +289,7 @@ fi
 
 if [[ $mode == report ]]; then
   {
-    echo "# app-keybindings: $failed check(s) failed after an update"
+    echo "# focused-omarchkeys: $failed check(s) failed after an update"
     echo
     echo "To report it, open an issue at $issues_url with this file."
     echo "Nothing in it is from your config files; read it before sending."
@@ -304,6 +304,6 @@ if [[ $mode == report ]]; then
     echo
     printf '%s' "$failures"
   } >"$report_file"
-  echo "app-keybindings: something broke after this update; see $report_file. To report it, have your agent send that file as an issue to $issues_url, or ignore this."
+  echo "focused-omarchkeys: something broke after this update; see $report_file. To report it, have your agent send that file as an issue to $issues_url, or ignore this."
 fi
 exit 1

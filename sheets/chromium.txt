@@ -1,4 +1,4 @@
-# Chromium cheat sheet for app-keybindings (SUPER + SHIFT + K).
+# Chromium cheat sheet for focused-omarchkeys (SUPER + SHIFT + K).
 # One binding per line: "KEYS → description". Lines starting with # are ignored.
 # Also used for Omarchy web apps (window class chrome-*).
 

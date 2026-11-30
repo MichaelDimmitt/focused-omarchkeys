@@ -11,7 +11,7 @@ after the code they run (onActivated: backend.redo() -> "Redo").
 
 Usage: qt-app-shortcuts <binary>
        qt-app-shortcuts --sheet <file>
-Output: "KEYS → description<TAB>kind<TAB>keys to send" lines (see app-keybindings).
+Output: "KEYS → description<TAB>kind<TAB>keys to send" lines (see focused-omarchkeys).
 kind is "keys" when the row can be sent to the app, else empty. Exit 1 if nothing found.
 
 --sheet reads a hand-written cheat sheet ("CTRL + SHIFT + PAGE DOWN → Move tab right")

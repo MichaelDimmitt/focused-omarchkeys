@@ -1,12 +1,12 @@
-# imv's built-in keys, for app-keybindings (SUPER + SHIFT + K).
+# imv's built-in keys, for focused-omarchkeys (SUPER + SHIFT + K).
 #
 # imv keeps these inside its program, where the one-letter keys can't be read, so they're
 # written out here. Copied from imv 5.0.1 (/usr/bin/imv-wayland). imv's man page lists them
 # out of date: the program also has [ and ], and no Ctrl+r.
 #
-# Same format as imv's own config: the "#" line above a key describes it. app-keybindings
+# Same format as imv's own config: the "#" line above a key describes it. focused-omarchkeys
 # shows these first, then puts the config imv reads (~/.config/imv/config) on top.
-# app-keybindings-check compares the <...> keys here with the program's, in order, and
+# focused-omarchkeys-check compares the <...> keys here with the program's, in order, and
 # fails if imv changes them.
 #
 # Files in sheets/defaults/ are the app's defaults, not overrides: unlike sheets/<class>.txt

@@ -5,7 +5,7 @@ Written 2026-11-29, on Omarchy 4.5.0, Hyprland 0.56.2, foot 1.28.0.
 ## The problem
 
 Apps don't share one way of listing their shortcuts. foot has them in an ini file, Qt apps have
-them compiled into the binary, and Chromium has no list at all. app-keybindings hides those
+them compiled into the binary, and Chromium has no list at all. focused-omarchkeys hides those
 differences behind one record format (`display<TAB>kind<TAB>arg`), shows the list in a
 searchable menu (`super shift k`), and runs the shortcut you pick.
 
@@ -13,7 +13,7 @@ searchable menu (`super shift k`), and runs the shortcut you pick.
 
 | Part | Tool | Size |
 |---|---|---|
-| Main script: finds the app, picks a source, shows the menu, sends keys | Bash 5 (`bin/app-keybindings`) | 254 lines |
+| Main script: finds the app, picks a source, shows the menu, sends keys | Bash 5 (`bin/focused-omarchkeys`) | 254 lines |
 | Reads Qt 6 binaries: finds zstd-compressed QML, pulls out the shortcut lists | Python 3, standard library only (`compression.zstd`, falls back to the `zstd` command) (`bin/qt-app-shortcuts`) | 102 lines |
 | Dark/light toggle (#14, off by default) | Bash (`bin/app-darkmode`) | 134 lines |
 | Hand-written cheat sheets | Plain text, `KEYS → description` (`sheets/`) | 1 file (Chromium) |

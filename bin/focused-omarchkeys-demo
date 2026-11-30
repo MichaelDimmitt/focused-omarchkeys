@@ -1,9 +1,9 @@
 #!/bin/bash
-# Open every installed app app-keybindings knows about on one workspace, to show people the
+# Open every installed app focused-omarchkeys knows about on one workspace, to show people the
 # menu (focus a window, press SUPER + SHIFT + K) and to check everything at a glance.
 #
-# Usage: app-keybindings-demo [workspace]   open the apps on an empty workspace (default: the first one)
-#        app-keybindings-demo --close       close the windows the last demo opened, only those
+# Usage: focused-omarchkeys-demo [workspace]   open the apps on an empty workspace (default: the first one)
+#        focused-omarchkeys-demo --close       close the windows the last demo opened, only those
 #
 # Prints a table of each window: its class and how many rows the menu shows, or "not found".
 # Apps that aren't installed are skipped. Apps that join a running process (Nautilus,
@@ -11,12 +11,12 @@
 # imv opens after the others: loading its big picture while 20 apps start seemed to make it miss
 # Hyprland's "are you alive?" check, which shows an "Application Not Responding" box.
 #
-# The demo's windows are listed in $XDG_RUNTIME_DIR/app-keybindings-demo.windows as
+# The demo's windows are listed in $XDG_RUNTIME_DIR/focused-omarchkeys-demo.windows as
 # "address<TAB>pid". Hyprland can give a closed window's address to a new one, so --close
 # closes a window only when both its address and its pid still match.
 
 here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
-state="${XDG_RUNTIME_DIR:-/tmp}/app-keybindings-demo.windows"
+state="${XDG_RUNTIME_DIR:-/tmp}/focused-omarchkeys-demo.windows"
 
 clients() { hyprctl clients -j 2>/dev/null; }
 
@@ -38,7 +38,7 @@ if [[ $1 == --close ]]; then
 fi
 
 workspace="$1"
-[[ -z $workspace || $workspace =~ ^[0-9]+$ ]] || { echo "Usage: app-keybindings-demo [workspace] | --close" >&2; exit 1; }
+[[ -z $workspace || $workspace =~ ^[0-9]+$ ]] || { echo "Usage: focused-omarchkeys-demo [workspace] | --close" >&2; exit 1; }
 # Always a clean workspace: the first one with no windows, or the one given if it has none
 used=$(hyprctl workspaces -j | jq -r '.[] | select(.windows > 0) | .id')
 if [[ -z $workspace ]]; then
@@ -136,7 +136,7 @@ while IFS=$'\x1f' read -r address class _ title; do
     printf '%-36s %-6s %s\n' "(no class yet)" "-" "${title:0:40}"
     continue
   fi
-  rows=$("$here/app-keybindings" -p --class "$class" 2>/dev/null | grep -c .)
+  rows=$("$here/focused-omarchkeys" -p --class "$class" 2>/dev/null | grep -c .)
   ((rows > 0)) || rows="none"
   printf '%-36s %-6s %s\n' "$class" "$rows" "${title:0:40}"
 done <<<"$new"
@@ -145,5 +145,5 @@ cat <<EOF
 
 Go to workspace $workspace, focus a window, press SUPER + SHIFT + K.
 Dark mode (SUPER + SHIFT + D, foot and Chromium) shows in the menu after: app-darkmode enable
-Close the demo windows with: app-keybindings-demo --close
+Close the demo windows with: focused-omarchkeys-demo --close
 EOF

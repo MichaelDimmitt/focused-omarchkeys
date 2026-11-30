@@ -7,15 +7,15 @@ users need is in the README.
 ## Layout
 
 ```
-bin/app-keybindings    bash: finds the focused app, picks one source, shows the menu (or --print)
+bin/focused-omarchkeys    bash: finds the focused app, picks one source, shows the menu (or --print)
 bin/qt-app-shortcuts   python: reads the shortcut list compiled into a Qt 6 binary; --sheet adds keys to sheet rows
 bin/gtk-app-shortcuts  python: reads a GTK app's shortcuts window from its binary (Nautilus, Evince); --missing lists items with no key
 bin/readme-shortcuts   python: reads "| Input | Action |" key tables under one heading of a README (omasnap)
 bin/libreoffice-shortcuts  python: reads LibreOffice's key settings (*.xcd) and the user's registrymodifications.xcu
-bin/app-keybindings-demo  bash: opens every installed app this covers on one empty workspace; --close closes only those windows
+bin/focused-omarchkeys-demo  bash: opens every installed app this covers on one empty workspace; --close closes only those windows
 bin/app-darkmode       bash: dark/light toggle for the focused app (foot, Chromium); off by default (#14)
-bin/app-keybindings-check  bash: checks everything we rely on still works; --report for after updates
-test/smoke             bash: developer checks (bash -n, shellcheck) + app-keybindings-check
+bin/focused-omarchkeys-check  bash: checks everything we rely on still works; --report for after updates
+test/smoke             bash: developer checks (bash -n, shellcheck) + focused-omarchkeys-check
 docs/tech-stack.md     the stack, and whether each tool fits
 docs/how-it-works.md   this file: how the code works
 sheets/chromium.txt    hand-written cheat sheet (Chromium can't list its own shortcuts)
@@ -26,27 +26,27 @@ README.md              current README, not yet user-ready (#7)
 ```
 
 `install` creates:
-- `~/.local/bin/app-keybindings` → `bin/app-keybindings`
+- `~/.local/bin/focused-omarchkeys` → `bin/focused-omarchkeys`
 - `~/.local/bin/qt-app-shortcuts` → `bin/qt-app-shortcuts`
 - `~/.local/bin/gtk-app-shortcuts` → `bin/gtk-app-shortcuts`
 - `~/.local/bin/app-darkmode` → `bin/app-darkmode`
-- `~/.local/bin/app-keybindings-check` → `bin/app-keybindings-check`
-- `~/.config/app-keybindings` → `sheets/` (so sheets a user adds land in this repo)
+- `~/.local/bin/focused-omarchkeys-check` → `bin/focused-omarchkeys-check`
+- `~/.config/focused-omarchkeys` → `sheets/` (so sheets a user adds land in this repo)
 
 `app-darkmode enable` writes its `SUPER + SHIFT + D` bind to
 `~/.local/state/omarchy/toggles/hypr/app-darkmode.lua` (Omarchy loads every `.lua` there on
-reload); `disable` deletes it. `bindings.lua` is never touched. While enabled, `app-keybindings`
+reload); `disable` deletes it. `bindings.lua` is never touched. While enabled, `focused-omarchkeys`
 adds that bind to the foot and Chromium lists.
 
-`app-keybindings`' own keybinding is one line the author added by hand to `~/.config/hypr/bindings.lua`:
-`o.bind("SUPER + SHIFT + K", "App keybindings", "~/.local/bin/app-keybindings")`
+`focused-omarchkeys`' own keybinding is one line the author added by hand to `~/.config/hypr/bindings.lua`:
+`o.bind("SUPER + SHIFT + K", "App keybindings", "~/.local/bin/focused-omarchkeys")`
 
 ## How the lookup works today
 
 1. `hyprctl activewindow -j` gives the class and PID. `--class X` overrides the class and uses the
    first open window of that class for the PID.
 2. One source is used, first match wins, never merged:
-   1. `~/.config/app-keybindings/<class>.txt`. Always wins, so it can override a live source.
+   1. `~/.config/focused-omarchkeys/<class>.txt`. Always wins, so it can override a live source.
    2. Live source by class:
       - `foot`, `footclient`, `org.omarchy.agent` (that one is foot running Claude Code):
         `/etc/xdg/foot/foot.ini` defaults (documented there as `# name=keys` comments) with
@@ -170,7 +170,7 @@ adds that bind to the foot and Chromium lists.
 - **Hyprland config is Lua.** Binds: `o.bind(keys, description, command | {menu=…} | {panel=…})`,
   `o.rebind`, `hl.unbind`. After any change run `hyprctl reload && hyprctl configerrors`.
   To fire a command through Hyprland from a shell:
-  `hyprctl dispatch 'hl.dsp.exec_cmd("~/.local/bin/app-keybindings")'`. The old
+  `hyprctl dispatch 'hl.dsp.exec_cmd("~/.local/bin/focused-omarchkeys")'`. The old
   `hyprctl dispatch exec …` form errors.
 - **`SUPER + SHIFT + K` is free** on stock Omarchy 4.5: not in
   `/usr/share/omarchy/default/hypr/bindings/*.lua`. List all bindings with
@@ -219,28 +219,28 @@ adds that bind to the foot and Chromium lists.
 
 ## Testing
 
-`test/smoke` runs everything below that's safe to automate. `app-keybindings-check
+`test/smoke` runs everything below that's safe to automate. `focused-omarchkeys-check
 --on-update enable` (off by default) runs the user-facing checks after `omarchy update` via
 `~/.config/omarchy/hooks/post-update.d/`. It prints nothing when all pass. On a failure it writes
-`/tmp/app-keybindings-report.md` (tmpfs, one file, deleted on the next passing run) and prints
+`/tmp/focused-omarchkeys-report.md` (tmpfs, one file, deleted on the next passing run) and prints
 one line saying the user can have their agent send it as an issue, or ignore it. The plugin
 itself never calls an AI or sends anything, and the report never includes config contents.
 
 ```bash
 test/smoke
-bash -n bin/app-keybindings
-app-keybindings -p --class foot                          # foot live source
-app-keybindings -p --class omawrite                      # Qt binary reader (23 shortcuts)
-app-keybindings -p --class chrome-chatgpt.com__-Default  # web app → chromium.txt
-app-keybindings -p --class org.omarchy.agent             # → foot
-app-keybindings -p --class mpv                           # mpv defaults + your input.conf (187 rows)
-app-keybindings -p --class imv                           # imv built-ins + ~/.config/imv/config (35 rows)
-app-keybindings -p --class org.gnome.Nautilus              # Files: shortcuts window + sheets/defaults/nautilus.txt (62 rows)
-app-keybindings -p --class org.gnome.Evince                # Document Viewer: shortcuts window + key table (76 rows)
-app-keybindings -p --class com.moonlight_stream.Moonlight  # tooltip names (2 rows)
-app-keybindings -p --class omasnap                         # README tables (70 rows)
-app-keybindings -p --class libreoffice-writer              # LibreOffice settings (178 rows; calc 155)
-bin/app-keybindings-demo; bin/app-keybindings-demo --close # every app on one workspace, with row counts
-printf 'CTRL + Q → test\n' > sheets/foot.txt && app-keybindings -p --class foot; rm sheets/foot.txt  # sheet wins
-hyprctl dispatch 'hl.dsp.exec_cmd("~/.local/bin/app-keybindings")'; sleep 1.5; pgrep -af omarchy-menu-select; omarchy menu close
+bash -n bin/focused-omarchkeys
+focused-omarchkeys -p --class foot                          # foot live source
+focused-omarchkeys -p --class omawrite                      # Qt binary reader (23 shortcuts)
+focused-omarchkeys -p --class chrome-chatgpt.com__-Default  # web app → chromium.txt
+focused-omarchkeys -p --class org.omarchy.agent             # → foot
+focused-omarchkeys -p --class mpv                           # mpv defaults + your input.conf (187 rows)
+focused-omarchkeys -p --class imv                           # imv built-ins + ~/.config/imv/config (35 rows)
+focused-omarchkeys -p --class org.gnome.Nautilus              # Files: shortcuts window + sheets/defaults/nautilus.txt (62 rows)
+focused-omarchkeys -p --class org.gnome.Evince                # Document Viewer: shortcuts window + key table (76 rows)
+focused-omarchkeys -p --class com.moonlight_stream.Moonlight  # tooltip names (2 rows)
+focused-omarchkeys -p --class omasnap                         # README tables (70 rows)
+focused-omarchkeys -p --class libreoffice-writer              # LibreOffice settings (178 rows; calc 155)
+bin/focused-omarchkeys-demo; bin/focused-omarchkeys-demo --close # every app on one workspace, with row counts
+printf 'CTRL + Q → test\n' > sheets/foot.txt && focused-omarchkeys -p --class foot; rm sheets/foot.txt  # sheet wins
+hyprctl dispatch 'hl.dsp.exec_cmd("~/.local/bin/focused-omarchkeys")'; sleep 1.5; pgrep -af omarchy-menu-select; omarchy menu close
 ```

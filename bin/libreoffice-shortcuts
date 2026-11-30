@@ -6,7 +6,7 @@ Usage: libreoffice-shortcuts <app> [--registry <dir>] [--user <file>]
 <app> is the end of the window class: writer, calc, impress, draw, math, startcenter, base.
 --registry: LibreOffice's settings folder (default /usr/lib/libreoffice/share/registry).
 --user: the user's changes (default ~/.config/libreoffice/4/user/registrymodifications.xcu).
-Output: "KEYS → description<TAB><TAB>" lines (shown only, see app-keybindings). Exit 1 if
+Output: "KEYS → description<TAB><TAB>" lines (shown only, see focused-omarchkeys). Exit 1 if
 nothing found.
 
 Keys are in the Accelerators settings (main.xcd): PrimaryKeys and SecondaryKeys, each with

@@ -4,7 +4,7 @@
 
 Usage: readme-shortcuts <README.md> <section heading>
 Reads the "| Input | Action |" tables under "## <section heading>", up to the next "## ".
-Output: "KEYS → description<TAB><TAB>" lines (shown only, see app-keybindings). Exit 1 if
+Output: "KEYS → description<TAB><TAB>" lines (shown only, see focused-omarchkeys). Exit 1 if
 nothing found.
 
 Only keys written in backticks count; mouse-only inputs ("Click", "Wheel") are left out.

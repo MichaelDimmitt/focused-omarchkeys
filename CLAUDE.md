@@ -1,4 +1,4 @@
-# CLAUDE.md — omarchy-app-keybindings
+# CLAUDE.md — focused-omarchkeys
 
 `super shift k` opens a searchable Omarchy menu listing the keybindings of the app in the focused
 window. The goal is to publish it as an **Omarchy plugin**.
@@ -51,5 +51,5 @@ How the code works (files, how each app's keys are found, test commands) is in
 ## Checks
 
 Run `test/smoke` before every PR. Each new source or feature adds its own check to
-`bin/app-keybindings-check`, skipped when the app isn't installed, and it must fail on the old
+`bin/focused-omarchkeys-check`, skipped when the app isn't installed, and it must fail on the old
 code.

@@ -1,16 +1,16 @@
-# app-keybindings
+# focused-omarchkeys
 
 `super shift k` opens a searchable Omarchy menu with the keybindings of the app in the focused
 window. Omarchy's own `super k`, `super alt k` and `super ctrl k` menus cover Hyprland, tmux and
 herdr; this covers everything else.
 
 ```bash
-./install                                   # symlink into ~/.local/bin and ~/.config/app-keybindings
-app-keybindings                             # menu for the focused window
-app-keybindings --print --class omawrite    # print instead of opening the menu
-hyprctl activewindow -j | jq -r .class      # find an app's window class
-bin/app-keybindings-demo                    # open every app this covers on one empty workspace
-bin/app-keybindings-demo --close            # close the windows the demo opened
+./install                                    # symlink into ~/.local/bin and ~/.config/focused-omarchkeys
+focused-omarchkeys                           # menu for the focused window
+focused-omarchkeys --print --class omawrite  # print instead of opening the menu
+hyprctl activewindow -j | jq -r .class       # find an app's window class
+bin/focused-omarchkeys-demo                  # open every app this covers on one empty workspace
+bin/focused-omarchkeys-demo --close          # close the windows the demo opened
 ```
 
 The demo is for showing people the menu and for checking everything at a glance: it prints
@@ -23,7 +23,7 @@ Chromium), see [docs/omarchy-keybindings.md](docs/omarchy-keybindings.md).
 
 One source is used per app, first match wins:
 
-1. **Your cheat sheet**, `sheets/<window class>.txt` (installed as `~/.config/app-keybindings/`).
+1. **Your cheat sheet**, `sheets/<window class>.txt` (installed as `~/.config/focused-omarchkeys/`).
    One `KEYS → description` per line; `#` lines are ignored. Always wins, so it can override
    any live source.
 2. **The app's live source:**

@@ -1,13 +1,13 @@
 #!/bin/bash
 # Show keybindings for the app in the focused window, in an Omarchy search menu.
 #
-# Usage: app-keybindings [--print|-p] [--class <class>]
+# Usage: focused-omarchkeys [--print|-p] [--class <class>]
 #
 # Sources, first match wins (one source is used, they are not merged):
-#   1. ~/.config/app-keybindings/<window class>.txt  (lines like "CTRL + T → New tab")
+#   1. ~/.config/focused-omarchkeys/<window class>.txt  (lines like "CTRL + T → New tab")
 #   2. the app's live source:
 #      foot (and org.omarchy.agent): /etc/xdg/foot/foot.ini defaults + ~/.config/foot/foot.ini
-#      Chromium web apps (chrome-*):  ~/.config/app-keybindings/chromium.txt
+#      Chromium web apps (chrome-*):  ~/.config/focused-omarchkeys/chromium.txt
 #      mpv: /usr/share/doc/mpv/input.conf defaults + ~/.config/mpv/input.conf (shown only)
 #      imv: sheets/defaults/imv.txt (its built-in binds) + the [binds] of the config imv reads (shown only)
 #      omasnap: the key tables in its README (readme-shortcuts, shown only)
@@ -23,7 +23,7 @@
 # Deferred: detecting tmux / herdr / nvim running inside a terminal.
 
 here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
-sheets_dir="${APP_KEYBINDINGS_DIR:-$HOME/.config/app-keybindings}"
+sheets_dir="${FOCUSED_OMARCHKEYS_DIR:-$HOME/.config/focused-omarchkeys}"
 print_only=false
 class=""
 
@@ -475,7 +475,7 @@ if [[ -z $records ]]; then
     echo "$msg" >&2
   else
     # Notifications can't be copied from, so put the text on the clipboard to paste to Claude
-    printf 'app-keybindings: %s (one "KEYS → description" per line, like chromium.txt)\n' "$msg" | wl-copy
+    printf 'focused-omarchkeys: %s (one "KEYS → description" per line, like chromium.txt)\n' "$msg" | wl-copy
     notify-send "App keybindings" "$msg
 
 Copied to clipboard."
