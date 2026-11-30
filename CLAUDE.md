@@ -82,8 +82,19 @@ adds that bind to the foot and Chromium lists.
       - Anything else: `/proc/<pid>/exe` (or `command -v <class>`) → `qt-app-shortcuts`.
    3. Nothing found: a notification, and the same text copied to the clipboard with `wl-copy`
       (notifications can't be copied from).
-3. Output lines are `KEYS → description`, piped to `omarchy-menu-select "<title> keybindings"`,
-   the same way Omarchy's `omarchy-menu-tmux-keybindings` does it.
+3. Records are `KEYS → description<TAB>kind<TAB>arg`. Only field 1 goes to
+   `omarchy-menu-select`, and the picked line is matched back with `awk '$1 == selection'`,
+   the same way Omarchy's `omarchy-menu-keybindings` does it. `--print` prints field 1 only.
+4. Picking a row runs it (#17, foot only so far):
+   - `keys`: arg is foot's raw key names, the row's own key first, then the action's other
+     keys. Each is sent with `hl.dsp.send_key_state` (down, 0.05s, up) to the window
+     address saved at startup. The first one Hyprland finds is used, so `CTRL + PLUS` runs
+     as `Control+equal`.
+   - `darkmode`: the `SUPER + SHIFT + D` row runs `app-darkmode` (it's a Hyprland bind).
+   - No kind: shown only. The menu adds ` 🚫` to the row (at the end, so the wide emoji
+     doesn't shift the `→` column) and the title becomes
+     `<app> keybindings (🚫 shows only, can't run)`. That's foot's search/URL-mode rows,
+     every sheet row, and Qt rows for now.
 
 ## Things learned the hard way
 
@@ -121,6 +132,10 @@ adds that bind to the foot and Chromium lists.
   one `+` between every key is one simple rule, with no special cases. Capitals and spelled-out
   key names (`ESCAPE`, `MINUS`) still match Omarchy. We also keep each app's modifier order.
   Discussion #16 has the full list and the option to match Omarchy later.
+- **`send_key_state` seems to look key names up in the keymap of the last keyboard used.** After
+  `wtype`, that's wtype's tiny keymap, and keys it didn't type (`0`, `equal`) fail with
+  `key not found`. Test picking rows with the real keyboard, not `wtype`. Keys that need
+  Shift to type (`plus`) are never found.
 - **Testing the missing-sheet path overwrites the user's clipboard.** Don't run it without asking.
 
 ## Testing

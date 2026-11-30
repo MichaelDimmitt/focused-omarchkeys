@@ -10,6 +10,11 @@
 #      Chromium web apps (chrome-*):  ~/.config/app-keybindings/chromium.txt
 #      anything else:                 shortcut list compiled into its Qt binary (qt-app-shortcuts)
 #
+# Picking a row in the menu runs that shortcut in the window (#17). Records are
+# "display<TAB>kind<TAB>arg": kind "keys" sends arg (foot key names, tried in order) to the
+# window with Hyprland's send_key_state; kind "darkmode" runs app-darkmode; no kind means
+# the row can only be shown, and the menu marks it with 🚫. --print shows the display only.
+#
 # Deferred: detecting tmux / herdr / nvim running inside a terminal.
 
 here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
@@ -27,11 +32,16 @@ while (($#)); do
 done
 
 pid=""
+address=""
+class_given=false
 if [[ -z $class ]]; then
-  IFS=$'\t' read -r class pid < <(hyprctl activewindow -j 2>/dev/null | jq -r '[.class // "", (.pid // "" | tostring)] | @tsv')
-elif [[ $class != "" ]]; then
+  IFS=$'\t' read -r class pid address < <(hyprctl activewindow -j 2>/dev/null |
+    jq -r '[.class // "", (.pid // "" | tostring), .address // ""] | @tsv')
+else
   # --class given: use the first open window of that class, if any
-  pid=$(hyprctl clients -j 2>/dev/null | jq -r --arg c "$class" 'first(.[] | select(.class == $c) | .pid) // empty')
+  class_given=true
+  IFS=$'\t' read -r pid address < <(hyprctl clients -j 2>/dev/null |
+    jq -r --arg c "$class" 'first(.[] | select(.class == $c) | [(.pid | tostring), .address]) // empty | @tsv')
 fi
 
 # Turn foot's "Control+Shift+c" into "CTRL + SHIFT + C"
@@ -90,23 +100,57 @@ foot_bindings() {
     done <"$file"
   done
 
-  local id keys key prefix label
+  local id keys key prefix label kind send other
   for id in "${order[@]}"; do
     keys="${binds[$id]}"
     section="${id%%/*}"
     name="${id#*/}"
     label="${name//-/ }"
     label="${label^}"
+    # Only key-bindings can be sent: search and URL bindings work only inside that mode
     case "$section" in
-      search-bindings) prefix="SEARCH + " label="$label (in search mode)" ;;
-      url-bindings) prefix="URL MODE + " label="$label (in URL mode)" ;;
-      *) prefix="" ;;
+      search-bindings) prefix="SEARCH + " label="$label (in search mode)" kind="" ;;
+      url-bindings) prefix="URL MODE + " label="$label (in URL mode)" kind="" ;;
+      *) prefix="" kind=keys ;;
     esac
     for key in $keys; do
       [[ $key == none ]] && continue
-      printf '%-32s → %s\n' "$prefix$(foot_key_text "$key")" "$label"
+      # The row's own key first, then the action's other keys, in case this one can't be
+      # sent (Control+plus needs Shift to type, so Hyprland can't find it)
+      send="$key"
+      for other in $keys; do
+        [[ $other == none || $other == "$key" ]] || send+=" $other"
+      done
+      printf '%-32s → %s\t%s\t%s\n' "$prefix$(foot_key_text "$key")" "$label" "$kind" "${kind:+$send}"
     done
   done
+}
+
+# Send foot-style keys ("Control+Shift+c") to the window, a key press and release.
+# Tries each key in turn and stops at the first one Hyprland can send.
+send_keys() {
+  local window="$1" key mods part name
+  shift
+  for key in "$@"; do
+    mods="" name=""
+    IFS='+' read -ra parts <<<"$key"
+    for part in "${parts[@]}"; do
+      case "$part" in
+        Control) mods+="${mods:+ }CTRL" ;;
+        Shift) mods+="${mods:+ }SHIFT" ;;
+        Mod1) mods+="${mods:+ }ALT" ;;
+        Mod4) mods+="${mods:+ }SUPER" ;;
+        *) name="$part" ;;
+      esac
+    done
+    [[ -n $name ]] || continue
+    if hyprctl dispatch "hl.dsp.send_key_state({ mods = \"$mods\", key = \"$name\", state = \"down\", window = \"$window\" })" >/dev/null; then
+      sleep 0.05
+      hyprctl dispatch "hl.dsp.send_key_state({ mods = \"$mods\", key = \"$name\", state = \"up\", window = \"$window\" })" >/dev/null
+      return 0
+    fi
+  done
+  return 1
 }
 
 sheet_for() {
@@ -150,7 +194,8 @@ fi
 if [[ -n $records && -f ${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/toggles/hypr/app-darkmode.lua ]]; then
   case "$class" in
     foot|footclient|org.omarchy.agent|chromium|Chromium|chrome-*)
-      records+=$'\n'"$(printf '%-32s → %s' "SUPER + SHIFT + D" "Toggle dark/light mode")"
+      # A Hyprland bind, not an app shortcut, so picking it runs app-darkmode itself
+      records+=$'\n'"$(printf '%-32s → %s\tdarkmode\t' "SUPER + SHIFT + D" "Toggle dark/light mode")"
       ;;
   esac
 fi
@@ -170,12 +215,40 @@ Copied to clipboard."
 fi
 
 if [[ $print_only == true ]]; then
-  printf '%s\n' "$records"
+  cut -f1 <<<"$records"
   exit 0
 fi
+
+# Rows that can't run end with 🚫 (at the end, so the wide emoji doesn't shift the → column)
+records=$(awk -F '\t' -v OFS='\t' '$2 == "" { $1 = $1 " 🚫" } { print $1, $2, $3 }' <<<"$records")
+[[ $records == *🚫* ]] && title+=" keybindings (🚫 shows only, can't run)" || title+=" keybindings"
 
 monitor_height=$(hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.focused == true) | .height' 2>/dev/null)
 [[ $monitor_height =~ ^[0-9]+$ ]] && ((monitor_height > 0)) || monitor_height=900
 
-printf '%s\n' "$records" |
-  omarchy-menu-select "$title keybindings" -- --width 800 --height $((monitor_height * 40 / 100)) >/dev/null || true
+selection=$(cut -f1 <<<"$records" |
+  omarchy-menu-select "$title" -- --width 800 --height $((monitor_height * 40 / 100))) || exit 0
+[[ -n $selection ]] || exit 0
+
+IFS=$'\t' read -r _ kind arg < <(awk -F '\t' -v selection="$selection" '$1 == selection { print; exit }' <<<"$records")
+
+case "$kind" in
+  keys)
+    window="${address:+address:$address}"
+    window="${window:-${pid:+pid:$pid}}"
+    if [[ -z $window ]]; then
+      notify-send "App keybindings" "No open \"$class\" window to send the keys to"
+    else
+      read -ra keys <<<"$arg"
+      send_keys "$window" "${keys[@]}" ||
+        notify-send "App keybindings" "Couldn't send ${selection%% →*} to $class"
+    fi
+    ;;
+  darkmode)
+    if [[ $class_given == true ]]; then
+      "$here/app-darkmode" --class "$class"
+    else
+      "$here/app-darkmode"
+    fi
+    ;;
+esac
