@@ -153,10 +153,12 @@ send_keys() {
   return 1
 }
 
+# A cheat sheet's rows, with the keys to send added (qt-app-shortcuts --sheet). If that
+# fails, the rows are still shown, just not runnable.
 sheet_for() {
   local file="$sheets_dir/$1.txt"
   [[ -f $file ]] || return 1
-  grep -v -E '^[[:space:]]*(#|$)' "$file"
+  "$here/qt-app-shortcuts" --sheet "$file" 2>/dev/null || grep -v -E '^[[:space:]]*(#|$)' "$file"
 }
 
 if [[ -z $class ]]; then
