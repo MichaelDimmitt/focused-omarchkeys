@@ -145,6 +145,20 @@ else
   skip "omawrite Qt binary" "omawrite not installed"
 fi
 
+# Hype, Monologue, Omacut, signed: the list in each app's own shortcuts window ("?") gives
+# the descriptions (#24). If it can't be found, every row says "(no description)".
+# shellcheck disable=SC2329  # called through check
+has_described_row() {
+  "$here/qt-app-shortcuts" "$(command -v "$1")" | grep -v "(no description)" | grep -q " → "
+}
+for app in hype monologue omacut signed; do
+  if command -v "$app" >/dev/null; then
+    check "$app shortcuts window list read from its Qt binary" has_described_row "$app"
+  else
+    skip "$app Qt binary" "$app not installed"
+  fi
+done
+
 sheets="$repo/sheets" rows "web app class chrome-* uses chromium.txt" 20 "CTRL + T " --class chrome-smoke-test
 
 # Sheet rows get keys to send (#17), checked without sending anything: a page key, the

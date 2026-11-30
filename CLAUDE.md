@@ -24,18 +24,25 @@ This repo is **public**. Never commit secrets, the user's email, or personal con
    idea only. Keep bash + `omarchy-menu-select`; do a small #1, then #5/#6 before polish.
    **Discussion #15**: `app-darkmode` (#14) is outside the original intent. Kept by the author's
    choice, but it's a revert candidate if it holds up a merge (#1, #12). The revert steps are there.
-1. **#1 Package as an Omarchy plugin.** Do this next: it decides the architecture (keep bash +
+1. **#24 Every app on an Omarchy system** (show-only; running new rows is #25). The author
+   made this the next task, ahead of #1. Done one app group at a time, each its own design →
+   approval → PR, with #24's checklist updated as each lands. Groups, in order: (1) Omarchy's
+   Qt apps' `?` lists (Hype, Monologue, Omacut, signed, omacalc); (2) mpv and imv config
+   files; (3) GTK shortcuts windows in the binary (Nautilus, Evince; `gresource` isn't
+   installed, but the `.ui` XML is readable with `strings`); (4) the rest, checked one by
+   one, else a plain "not found".
+2. **#1 Package as an Omarchy plugin.** Next after #24: it decides the architecture (keep bash +
    `omarchy-menu-select`, or rebuild the UI as a QML `panel`) and everything else builds on it.
    Bring the options to the author before building; don't pick alone.
-2. **#2 Setup + dependency check + uninstall** and **#4 Change the keybinding + conflict check**.
+3. **#2 Setup + dependency check + uninstall** and **#4 Change the keybinding + conflict check**.
    `setup` calls `bind`, so do #4's `bind` with or before #2.
-3. **#3 sync** (scan and refresh). Note its design point: scanned results go in a separate
+4. **#3 sync** (scan and refresh). Note its design point: scanned results go in a separate
    folder from hand-written sheets, or the saved copies would hide later app changes.
-4. **#7 User-ready README**, once the commands exist.
-5. **#8 Tests and CI** alongside any of the above.
+5. **#7 User-ready README**, once the commands exist.
+6. **#8 Tests and CI** alongside any of the above.
    **#20** (closed): `app-keybindings-check` and `test/smoke`. Each feature adds its own check;
    the follow-ups are comments on #2, #5, #6, #8, #9, #17.
-6. **#5 other terminals/browsers**, **#6 tmux/herdr/nvim inside a terminal**, **#9 translations**
+7. **#5 other terminals/browsers**, **#6 tmux/herdr/nvim inside a terminal**, **#9 translations**
    are independent.
 
 ### How the author works
@@ -90,6 +97,14 @@ adds that bind to the foot and Chromium lists.
         `~/.config/foot/foot.ini` on top. Sections: key-bindings, search-bindings, url-bindings.
       - `chromium`, `Chromium`, `chrome-*` (Omarchy web apps): `sheets/chromium.txt`.
       - Anything else: `/proc/<pid>/exe` (or `command -v <class>`) → `qt-app-shortcuts`.
+        It reads the list from the app's own shortcuts window (omawrite `{ key, desc }`,
+        Omacut `{ keys, action }`, Hype/Monologue/signed nested `[["Ctrl+N", "New"], …]`).
+        A row's key runs only if the app declares it in a `Shortcut { sequence(s): … }`
+        (`StandardKey.Open` etc. mapped to Linux keys). Shorthand like `Ctrl+Up / Down` or
+        `Alt ← / →` carries the modifier when the app declares that combination. Declared
+        shortcuts the list leaves out are added after it, named from `onActivated`
+        (`backend.redo()` → "Redo"); omacalc has no list, so all of its rows are. omawrite's
+        `{ key, desc }` path is unchanged and adds no leftovers.
    3. Nothing found: a notification, and the same text copied to the clipboard with `wl-copy`
       (notifications can't be copied from).
 3. Records are `KEYS → description<TAB>kind<TAB>arg`. Only field 1 goes to
@@ -117,10 +132,12 @@ adds that bind to the foot and Chromium lists.
 ## Things learned the hard way
 
 - **Qt 6 apps store QML zstd-compressed, not zlib.** Search the binary for the zstd magic
-  `28 b5 2f fd` and decompress. Omarchy's own Qt apps (omawrite; probably Hype, Monologue,
-  Omacut) have a shortcuts dialog with `{ key: "Ctrl+S", desc: "Save" }` entries; omawrite's is
-  `ShortcutsDialog.qml` (opened in-app with `Ctrl+/` or `F1`). The fallback is bare
-  `Shortcut { sequence(s): … }`, which has no descriptions. Split keys with `\+(?=.)` so `Ctrl++`
+  `28 b5 2f fd` and decompress. Omarchy's own Qt apps each have a shortcuts window,
+  each written differently: omawrite `{ key: "Ctrl+S", desc: "Save" }` (`ShortcutsDialog.qml`,
+  `Ctrl+/` or `F1`); Omacut `{ keys: "Ctrl S", action: … }`; Hype, Monologue, signed nested
+  string lists (signed has two pairs per row). All open with `?`. Their key text is display
+  text (`Arrows`, `← →`, `0–9`, `Ctrl+= / − / 0`). Bare `Shortcut { sequence(s): … }` has
+  no descriptions, but `onActivated` names what it runs. Split keys with `\+(?=.)` so `Ctrl++`
   works.
 - **Python:** the machine has 3.14 with `compression.zstd`; the script falls back to the `zstd`
   command. Run Python with `-I` when reading untrusted binaries.
