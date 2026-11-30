@@ -33,6 +33,8 @@ This repo is **public**. Never commit secrets, the user's email, or personal con
    folder from hand-written sheets, or the saved copies would hide later app changes.
 4. **#7 User-ready README**, once the commands exist.
 5. **#8 Tests and CI** alongside any of the above.
+   **#20** (closed): `app-keybindings-check` and `test/smoke`. Each feature adds its own check;
+   the follow-ups are comments on #2, #5, #6, #8, #9, #17.
 6. **#5 other terminals/browsers**, **#6 tmux/herdr/nvim inside a terminal**, **#9 translations**
    are independent.
 
