@@ -10,7 +10,8 @@
 #      Chromium web apps (chrome-*):  ~/.config/app-keybindings/chromium.txt
 #      mpv: /usr/share/doc/mpv/input.conf defaults + ~/.config/mpv/input.conf (shown only)
 #      imv: sheets/defaults/imv.txt (its built-in binds) + the [binds] of the config imv reads (shown only)
-#      anything else:                 shortcut list compiled into its Qt binary (qt-app-shortcuts)
+#      anything else:                 shortcut list compiled into its Qt binary (qt-app-shortcuts),
+#                                     else its GTK shortcuts window (gtk-app-shortcuts, shown only)
 #
 # Picking a row in the menu runs that shortcut in the window (#17). Records are
 # "display<TAB>kind<TAB>arg": kind "keys" sends arg (foot key names, tried in order) to the
@@ -175,10 +176,10 @@ press_text() {
   key_text="$mods$name"
 }
 
-# Modifier names, both apps
+# Modifier names, for mpv, imv and GTK apps (GTK's <Primary> is Ctrl on Linux)
 mod_text() {
   case "${1,,}" in
-    ctrl|control) printf 'CTRL' ;; shift) printf 'SHIFT' ;; alt|mod1) printf 'ALT' ;;
+    ctrl|control|primary) printf 'CTRL' ;; shift) printf 'SHIFT' ;; alt|mod1) printf 'ALT' ;;
     meta|super|logo|mod4) printf 'SUPER' ;; *) return 1 ;;
   esac
 }
@@ -317,6 +318,51 @@ imv_bindings() {
   done
 }
 
+# A GTK key ("<Primary><Shift>N", "Page_Up", "gesture-pinch") in our style. Sets $key_text.
+gtk_key_text() {
+  local key="$1" mods="" part
+  if [[ $key == gesture-* ]]; then
+    key="${key#gesture-}"
+    key_text="TOUCHPAD ${key//-/ }"
+    key_text="${key_text^^}"
+    return
+  fi
+  while [[ $key =~ ^\<([A-Za-z]+)\>(.+)$ ]] && part=$(mod_text "${BASH_REMATCH[1]}"); do
+    mods+="$part + "
+    key="${BASH_REMATCH[2]}"
+  done
+  # GTK writes <Ctrl>O for Ctrl+o: a capital letter doesn't mean Shift there
+  [[ ${#key} == 1 ]] && key="${key,,}"
+  press_text "$key" "$mods" keysym
+}
+
+# A GTK app's shortcuts window, read from its binary (gtk-app-shortcuts). Keys the binary
+# doesn't hold come from sheets/defaults/<program>.txt, if there is one. Shown only (#25).
+gtk_bindings() {
+  local exe="$1" defaults="$here/../sheets/defaults/${1##*/}.txt" key desc
+  local -a args=("$exe")
+  [[ -f $defaults ]] && args+=(--defaults "$defaults")
+  "$here/gtk-app-shortcuts" "${args[@]}" 2>/dev/null | while IFS=$'\t' read -r key desc; do
+    gtk_key_text "$key"
+    printf '%-32s → %s\t\t\n' "$key_text" "$desc"
+  done
+}
+
+# A line of the app's .desktop file (GTK apps name it after their window class), without
+# "<field>=". The first match is in [Desktop Entry].
+desktop_field() {
+  local file line
+  for file in "${XDG_DATA_HOME:-$HOME/.local/share}/applications/$1.desktop" "/usr/share/applications/$1.desktop"; do
+    [[ -f $file ]] && line=$(grep -m1 "^$2=" "$file") && { printf '%s' "${line#*=}"; return; }
+  done
+  return 1
+}
+
+# The app's name from its .desktop file ("Files" for org.gnome.Nautilus), else the class
+app_name() {
+  desktop_field "$1" Name || printf '%s' "$1"
+}
+
 # Send foot-style keys ("Control+Shift+c") to the window, a key press and release.
 # Tries each key in turn and stops at the first one Hyprland can send.
 send_keys() {
@@ -384,7 +430,16 @@ if [[ -z $records ]]; then
       exe=""
       [[ -n $pid ]] && exe=$(readlink -f "/proc/$pid/exe" 2>/dev/null)
       [[ -z $exe ]] && exe=$(command -v "$class")
+      # No open window (--class): the program its .desktop file starts ("evince %U")
+      if [[ -z $exe ]] && exec_line=$(desktop_field "$class" Exec); then
+        exe=$(command -v "${exec_line%% *}")
+        [[ -n $exe ]] && exe=$(readlink -f "$exe")
+      fi
       [[ -n $exe ]] && records=$("$here/qt-app-shortcuts" "$exe" 2>/dev/null)
+      if [[ -z $records && -n $exe ]]; then
+        records=$(gtk_bindings "$exe")
+        [[ -n $records ]] && title=$(app_name "$class")
+      fi
       ;;
   esac
 fi

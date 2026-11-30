@@ -61,12 +61,14 @@ This repo is **public**. Never commit secrets, the user's email, or personal con
 ```
 bin/app-keybindings    bash: finds the focused app, picks one source, shows the menu (or --print)
 bin/qt-app-shortcuts   python: reads the shortcut list compiled into a Qt 6 binary; --sheet adds keys to sheet rows
+bin/gtk-app-shortcuts  python: reads a GTK app's shortcuts window from its binary (Nautilus, Evince); --missing lists items with no key
 bin/app-darkmode       bash: dark/light toggle for the focused app (foot, Chromium); off by default (#14)
 bin/app-keybindings-check  bash: checks everything we rely on still works; --report for after updates
 test/smoke             bash: developer checks (bash -n, shellcheck) + app-keybindings-check
 docs/tech-stack.md     the stack, and whether each tool fits
 sheets/chromium.txt    hand-written cheat sheet (Chromium can't list its own shortcuts)
 sheets/defaults/imv.txt  imv's built-in keys, in imv's config format (one-letter keys can't be read from the binary); read under the live config, never wins over it
+sheets/defaults/nautilus.txt  keys Nautilus sets in its code (action-name key …, GTK syntax); used only for items with no key in the binary
 install                symlinks into place; to be replaced by `setup` (#2)
 README.md              current README, not yet user-ready (#7)
 ```
@@ -120,6 +122,22 @@ adds that bind to the foot and Chromium lists.
         shortcuts the list leaves out are added after it, named from `onActivated`
         (`backend.redo()` → "Redo"); omacalc has no list, so all of its rows are. omawrite's
         `{ key, desc }` path is unchanged and adds no leftovers.
+        If no open window (`--class`) and `command -v` finds nothing, the program comes
+        from `Exec=` in `<class>.desktop` (GTK apps name the file after their class).
+      - Same program, if the Qt reader finds nothing (#24): `gtk-app-shortcuts`. It reads
+        the shortcuts window's GtkBuilder XML from the binary: `GtkShortcutsShortcut`
+        (GTK 3's window, Evince) or `AdwShortcutsItem` (libadwaita's dialog, Nautilus).
+        `accelerator` can hold several keys separated by spaces → one row per key.
+        Right-to-left duplicates (`direction` 2/rtl) are dropped. Items with only
+        `action-name`: the key comes from a `{ "win.open", "<Ctrl>O", NULL, … }` string
+        table in the binary, found by following its pointers (Evince), else from
+        `sheets/defaults/<program>.txt` (Nautilus). Not found → left out (Evince's
+        `win.show-help-overlay`: GTK sets its key itself). `GtkShortcutsGroup` titles go in
+        brackets after the description (author's choice; libadwaita titles are dropped,
+        Nautilus names only the first section of a group). Touchpad gestures show as
+        `TOUCHPAD PINCH` etc. Keys: `<Primary>` is CTRL, modifier order kept, a letter is
+        lowercased first (GTK's `<Ctrl>O` is Ctrl+o), then `press_text … keysym`. The menu
+        title is `Name=` from the `.desktop` file ("Files", "Document Viewer"). All rows 🚫.
    3. Nothing found: a notification, and the same text copied to the clipboard with `wl-copy`
       (notifications can't be copied from).
 3. Records are `KEYS → description<TAB>kind<TAB>arg`. Only field 1 goes to
@@ -190,6 +208,17 @@ adds that bind to the foot and Chromium lists.
   script that runs `imv-wayland` or `imv-x11`. Its `<...>` keys are plain text there (the
   check compares them, in order, with `sheets/defaults/imv.txt`), but one-letter keys are too short to
   find, and `/etc/imv_config` is a sample that suppresses the defaults, not the defaults.
+- **GTK keys set in C can't be read the same way in every app.** Evince keeps them in a
+  static array of string pointers: this binary uses RELR relocations, so each pointer's
+  address is written in the file itself (with RELA it's in `.rela.dyn`; the reader handles
+  both). Reading plain strings instead loses one-letter keys (`f`, `w`): the linker stores
+  short strings inside longer ones. Nautilus calls `gtk_application_set_accels_for_action`
+  once per action, so its keys are only in the machine code (found once with `objdump -d`
+  to write `sheets/defaults/nautilus.txt`; not something to do at run time). libadwaita
+  sets `app.shortcuts` to `<Control>question` itself.
+- **Opening a Nautilus window joins the user's running Nautilus process** (it runs as a
+  `--gapplication-service`), so it can't be closed by PID. Focus it, check
+  `hyprctl activewindow -j` shows your window's title, then `hyprctl dispatch 'hl.dsp.window.close()'`.
 - **Testing the missing-sheet path overwrites the user's clipboard.** Don't run it without asking.
 
 ## Testing
@@ -210,6 +239,8 @@ app-keybindings -p --class chrome-chatgpt.com__-Default  # web app → chromium.
 app-keybindings -p --class org.omarchy.agent             # → foot
 app-keybindings -p --class mpv                           # mpv defaults + your input.conf (187 rows)
 app-keybindings -p --class imv                           # imv built-ins + ~/.config/imv/config (35 rows)
+app-keybindings -p --class org.gnome.Nautilus              # Files: shortcuts window + sheets/defaults/nautilus.txt (62 rows)
+app-keybindings -p --class org.gnome.Evince                # Document Viewer: shortcuts window + key table (76 rows)
 printf 'CTRL + Q → test\n' > sheets/foot.txt && app-keybindings -p --class foot; rm sheets/foot.txt  # sheet wins
 hyprctl dispatch 'hl.dsp.exec_cmd("~/.local/bin/app-keybindings")'; sleep 1.5; pgrep -af omarchy-menu-select; omarchy menu close
 ```
