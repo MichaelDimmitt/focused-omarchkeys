@@ -66,6 +66,7 @@ bin/app-keybindings-check  bash: checks everything we rely on still works; --rep
 test/smoke             bash: developer checks (bash -n, shellcheck) + app-keybindings-check
 docs/tech-stack.md     the stack, and whether each tool fits
 sheets/chromium.txt    hand-written cheat sheet (Chromium can't list its own shortcuts)
+sheets/defaults/imv.txt  imv's built-in keys, in imv's config format (one-letter keys can't be read from the binary); read under the live config, never wins over it
 install                symlinks into place; to be replaced by `setup` (#2)
 README.md              current README, not yet user-ready (#7)
 ```
@@ -103,7 +104,7 @@ adds that bind to the foot and Chromium lists.
         display text) replaces the default; `ignore` removes it. `{encode}`-style mode rows
         are skipped. `Q` is shown `SHIFT + Q`, `g-m` is `G M`, mouse names become
         `LEFT CLICK`, `SCROLL UP`, etc. All rows 🚫 (running them is #25).
-      - `imv` (#24): `imv_defaults` in the script (imv 5.0.1's compiled-in binds; the man
+      - `imv` (#24): `sheets/defaults/imv.txt`, in imv's config format (imv 5.0.1's compiled-in binds; the man
         page's list is out of date: the binary has `[`/`]` and no `Ctrl+r`), then the
         `[binds]` of the first config imv finds (`$imv_config`, `~/.config/imv/config`,
         `~/.imv_config`, `~/.imv/config`, `/usr/local/etc/imv_config`, `/etc/imv_config`).
@@ -187,7 +188,7 @@ adds that bind to the foot and Chromium lists.
   Shift to type (`plus`) are never found.
 - **imv's built-in binds can't all be read from the binary.** `/usr/bin/imv` is a shell
   script that runs `imv-wayland` or `imv-x11`. Its `<...>` keys are plain text there (the
-  check compares them, in order, with `imv_defaults`), but one-letter keys are too short to
+  check compares them, in order, with `sheets/defaults/imv.txt`), but one-letter keys are too short to
   find, and `/etc/imv_config` is a sample that suppresses the defaults, not the defaults.
 - **Testing the missing-sheet path overwrites the user's clipboard.** Don't run it without asking.
 

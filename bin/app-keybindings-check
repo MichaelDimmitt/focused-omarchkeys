@@ -166,13 +166,13 @@ else
   skip "mpv defaults" "mpv not installed"
 fi
 
-# imv's built-in binds are a list in app-keybindings (imv_defaults). The binary keeps its
+# imv's built-in binds are written out in sheets/defaults/imv.txt. The binary keeps its
 # <...> keys as text, so check they are still there, in the same order (#24)
 # shellcheck disable=SC2329  # called through check
 imv_defaults_match() {
   local bin want got
   bin=$(command -v imv-wayland || command -v imv-x11) || return 1
-  want=$(sed -n '/^imv_defaults()/,/^EOF/p' "$here/app-keybindings" | grep -oE '^<[^>]+>' | tr '\n' ' ')
+  want=$(grep -oE '^<[^>]+>' "$repo/sheets/defaults/imv.txt" | tr '\n' ' ')
   got=$(grep -aoE '<[A-Za-z][A-Za-z+]*>' "$bin" | tr '\n' ' ')
   [[ -n $want && " $got" == *" $want"* ]] || { echo "binary has: $got"; return 1; }
 }

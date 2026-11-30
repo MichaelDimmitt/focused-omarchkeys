@@ -1,0 +1,75 @@
+# imv's built-in keys, for app-keybindings (SUPER + SHIFT + K).
+#
+# imv keeps these inside its program, where the one-letter keys can't be read, so they're
+# written out here. Copied from imv 5.0.1 (/usr/bin/imv-wayland). imv's man page lists them
+# out of date: the program also has [ and ], and no Ctrl+r.
+#
+# Same format as imv's own config: the "#" line above a key describes it. app-keybindings
+# shows these first, then puts the config imv reads (~/.config/imv/config) on top.
+# app-keybindings-check compares the <...> keys here with the program's, in order, and
+# fails if imv changes them.
+#
+# Files in sheets/defaults/ are the app's defaults, not overrides: unlike sheets/<class>.txt
+# they don't hide the app's live source.
+
+[binds]
+# Quit
+q = quit
+# Previous image
+<Left> = prev
+# Previous image
+<bracketleft> = prev
+# Next image
+<Right> = next
+# Next image
+<bracketright> = next
+# Go to first image
+gg = goto 0
+# Go to last image
+<Shift+G> = goto -1
+# Pan down
+j = pan 0 -50
+# Pan up
+k = pan 0 50
+# Pan left
+h = pan 50 0
+# Pan right
+l = pan -50 0
+# Close current image
+x = close
+# Toggle fullscreen
+f = fullscreen
+# Toggle overlay
+d = overlay
+# Print current image to stdout
+p = exec echo $imv_current_file
+# Zoom in
+<Up> = zoom 1
+# Zoom in
+<Shift+plus> = zoom 1
+# Zoom in
+i = zoom 1
+# Zoom out
+<Down> = zoom -1
+# Zoom out
+<minus> = zoom -1
+# Zoom out
+o = zoom -1
+# Center image
+c = center
+# Next scaling mode
+s = scaling next
+# Next upscaling mode
+<Shift+S> = upscaling next
+# Zoom to actual size
+a = zoom actual
+# Reset zoom and pan
+r = reset
+# Next frame (for animations)
+<period> = next_frame
+# Pause/play animations
+<space> = toggle_playing
+# Start slideshow/increase delay by 1 second
+t = slideshow +1
+# Stop slideshow/decrease delay by 1 second
+<Shift+T> = slideshow -1
