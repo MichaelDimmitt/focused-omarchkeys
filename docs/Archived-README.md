@@ -1,28 +1,12 @@
-<div align="center">
+# focused-omarchkeys
 
-# ⌨️ focused-omarchkeys ⌨️
+**The most fun way ever to learn keybindings.**
 
-### 🗝️ One key to rule them all. 🗝️
+Really have enjoyed learning Omarchy, but I swear to my keyboard, to the Arch wiki, to whoever
+made this app… I guess I'm just swearing because I can't figure out what the keybindings are
+for this app and can't be bothered to search online for an unofficial cheat sheet.
 
-## <kbd>super</kbd> + <kbd>shift</kbd> + <kbd>K</kbd>
-
-*One key to find them, one key to show them all,*<br>
-*and in the menu bind them.* 💍
-
-🎹 🔑 ⌨️ 🔑 🎹 🔑 ⌨️ 🔑 🎹
-
-**The most fun way ever to learn keybindings.** 🎉
-
-</div>
-
----
-
-> Really have enjoyed learning Omarchy, but I swear to my keyboard, to the Arch wiki, to
-> whoever made this app… 🤬 I guess I'm just swearing because I can't figure out what the
-> keybindings are for this app and can't be bothered to search online for an unofficial
-> cheat sheet.
-
-So: 💥 press `super shift k` in any app 💥 and get a searchable menu of that app's keys.
+So: press `super shift k` in any app and get a searchable menu of that app's keys.
 
 <!-- Placeholder until a real screenshot is taken (#7). These are real rows from omawrite. -->
 ```
@@ -40,16 +24,16 @@ So: 💥 press `super shift k` in any app 💥 and get a searchable menu of that
 
 ## What it does
 
-- 💍 **One key to rule them all.** `super shift k` shows the keys of whatever window is in front of
+- **One key for every app.** `super shift k` shows the keys of whatever window is in front of
   you. It sits next to Omarchy's own `super k` menu, which covers Omarchy's keys.
-- 🔍 **The keys come from the app itself**, read each time, so they match your version and your
+- **The keys come from the app itself**, read each time, so they match your version and your
   own settings. No list that goes out of date.
-- 🧩 **Works with** foot, Chromium and web apps, Omarchy's own apps (omawrite, Hype, Monologue,
+- **Works with** foot, Chromium and web apps, Omarchy's own apps (omawrite, Hype, Monologue,
   Omacut, signed, omacalc, omasnap), Files, Document Viewer, mpv, imv, LibreOffice, Moonlight
   and more.
-- 🪄 **Pick a row and it presses the keys for you**, in foot, Chromium, Omarchy's own apps, and
+- **Pick a row and it presses the keys for you**, in foot, Chromium, Omarchy's own apps, and
   any app with a cheat sheet. Rows marked 🚫 are shown only, for now.
-- 📝 **Add your own cheat sheet** for any app it can't read, or to replace what it finds.
+- **Add your own cheat sheet** for any app it can't read, or to replace what it finds.
 
 ## Install
 
@@ -91,29 +75,10 @@ everyday name, not its program name:
 
 Then press `super shift k` in that app's window.
 
-## 🌗 Bonus: dark mode / light mode for the app you're in
-
-Off until you turn it on:
-
-```bash
-app-darkmode enable    # adds super shift d
-app-darkmode disable   # takes it away again
-```
-
-Then `super shift d` flips the focused app between dark and light.
-
-- **foot**: just that terminal window changes. (Windows started with `footclient` share
-  one foot behind the scenes, so they all change together.)
-- **Chromium and web apps**: Chromium follows the system's dark/light setting, so this
-  changes it for the whole system, not one window.
-- Other apps aren't covered yet.
-
-While it's on, `super shift d` shows up in the foot and Chromium menus too.
-
 ## More
 
 - Where each app's keys are read from, apps with nothing to read, and the words used:
-  [docs/where-keys-come-from.md](docs/where-keys-come-from.md).
+  [docs/where-keys-come-from.md](where-keys-come-from.md).
 - A printable cheat sheet of Omarchy's own keys (windows, workspaces, tmux, herdr, nvim,
-  Chromium): [docs/omarchy-keybindings.md](docs/omarchy-keybindings.md).
+  Chromium): [docs/omarchy-keybindings.md](omarchy-keybindings.md).
 - Not done yet: spotting tmux, herdr or nvim running inside a terminal (it shows foot's keys).
