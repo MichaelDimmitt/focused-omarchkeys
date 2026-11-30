@@ -53,10 +53,14 @@ So: 💥 press `super shift k` in any app 💥 and get a searchable menu of that
 
 ## Install
 
+It's an Omarchy plugin:
+
 ```bash
-git clone https://github.com/MichaelDimmitt/focused-omarchkeys
-cd focused-omarchkeys && ./install
+omarchy plugin add https://github.com/MichaelDimmitt/focused-omarchkeys --enable
+~/.config/omarchy/plugins/dimmitt.focused-omarchkeys/install
 ```
+
+`omarchy plugin update` keeps it current. Plain `git clone` and `./install` works too.
 
 Then add this line to `~/.config/hypr/bindings.lua` and run
 `hyprctl reload && hyprctl configerrors`:
@@ -68,7 +72,8 @@ o.bind("SUPER + SHIFT + K", "App keybindings", "~/.local/bin/focused-omarchkeys"
 ## Your own cheat sheet
 
 Make `~/.config/focused-omarchkeys/<window class>.txt` with one `KEYS → description` per line
-(`#` lines are ignored). It always wins over what the app lists. To find a window's class,
+(`#` lines are ignored). It always wins over what the app lists, and updates never touch that
+folder. To find a window's class,
 focus it and run `hyprctl activewindow -j | jq -r .class`.
 
 If an app has nothing to read, the menu says so in a notification that names the file to

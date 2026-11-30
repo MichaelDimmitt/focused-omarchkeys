@@ -20,7 +20,8 @@ each window's class and how many rows its menu has ("none" for apps with nothing
 
 One source is used per app, first match wins:
 
-1. **Your cheat sheet**, `sheets/<window class>.txt` (installed as `~/.config/focused-omarchkeys/`).
+1. **A cheat sheet**, `<window class>.txt`: yours in `~/.config/focused-omarchkeys/` first, then
+   the ones shipped in this repo's `sheets/`.
    One `KEYS → description` per line; `#` lines are ignored. Always wins, so it can override
    any live source.
 2. **The app's live source:**

@@ -240,7 +240,11 @@ else
   skip "LibreOffice key settings" "libreoffice not installed"
 fi
 
-sheets="$repo/sheets" rows "web app class chrome-* uses chromium.txt" 20 "CTRL + T " --class chrome-smoke-test
+# The shipped sheets are read from the repo, with an empty user sheets folder
+rows "web app class chrome-* uses the shipped chromium.txt" 20 "CTRL + T " --class chrome-smoke-test
+printf 'CTRL + Q → your sheet\n' >"$empty/chromium.txt"
+rows "your sheet wins over the shipped one" 1 "CTRL + Q → your sheet" --class chromium
+rm "$empty/chromium.txt"
 
 # Sheet rows get keys to send (#17), checked without sending anything: a page key, the
 # CTRL + PLUS -> equal fallback, Shift alone, and rows that must stay shown-only
@@ -260,6 +264,11 @@ sheets="$empty" rows "a sheet wins over the live source" 1 "CTRL + Q → smoke t
 rm "$empty/foot.txt"
 
 section "Omarchy and Hyprland"
+if command -v omarchy >/dev/null; then
+  check "manifest.json passes omarchy plugin validate" omarchy plugin validate "$repo"
+else
+  skip "manifest.json passes omarchy plugin validate" "omarchy not installed"
+fi
 check "omarchy-menu-select takes --width and --height" menu_takes_size
 check "SUPER + SHIFT + K is free in Omarchy's default bindings" \
   bash -c '! grep -qF "SUPER + SHIFT + K" /usr/share/omarchy/default/hypr/bindings/*.lua'

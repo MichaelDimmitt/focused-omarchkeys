@@ -21,7 +21,9 @@ docs/how-it-works.md   this file: how the code works
 sheets/chromium.txt    hand-written cheat sheet (Chromium can't list its own shortcuts)
 sheets/defaults/imv.txt  imv's built-in keys, in imv's config format (one-letter keys can't be read from the binary); read under the live config, never wins over it
 sheets/defaults/nautilus.txt  keys Nautilus sets in its code (action-name key …, GTK syntax); used only for items with no key in the binary
-install                symlinks into place; to be replaced by `setup` (#2)
+manifest.json          Omarchy plugin manifest (id dimmitt.focused-omarchkeys, kind service)
+Service.qml            empty on purpose: `omarchy plugin validate` needs one QML entry point that exists
+install                symlinks into place from wherever the repo is; to be replaced by `setup` (#2)
 docs/where-keys-come-from.md  each app's key source, apps with nothing to read, words used (moved out of the README)
 README.md              for users: what it does, install, cheat sheets (#7)
 ```
@@ -32,7 +34,8 @@ README.md              for users: what it does, install, cheat sheets (#7)
 - `~/.local/bin/gtk-app-shortcuts` → `bin/gtk-app-shortcuts`
 - `~/.local/bin/app-darkmode` → `bin/app-darkmode`
 - `~/.local/bin/focused-omarchkeys-check` → `bin/focused-omarchkeys-check`
-- `~/.config/focused-omarchkeys` → `sheets/` (so sheets a user adds land in this repo)
+- `~/.config/focused-omarchkeys/`, a real folder for the user's own sheets. An older install's
+  link to `sheets/` is turned into a folder, keeping any sheet git doesn't track.
 
 `app-darkmode enable` writes its `SUPER + SHIFT + D` bind to
 `~/.local/state/omarchy/toggles/hypr/app-darkmode.lua` (Omarchy loads every `.lua` there on
@@ -47,7 +50,8 @@ adds that bind to the foot and Chromium lists.
 1. `hyprctl activewindow -j` gives the class and PID. `--class X` overrides the class and uses the
    first open window of that class for the PID.
 2. One source is used, first match wins, never merged:
-   1. `~/.config/focused-omarchkeys/<class>.txt`. Always wins, so it can override a live source.
+   1. `<class>.txt`: the user's in `~/.config/focused-omarchkeys/` (`FOCUSED_OMARCHKEYS_DIR`
+      overrides), else the repo's `sheets/`. Always wins, so it can override a live source.
    2. Live source by class:
       - `foot`, `footclient`, `org.omarchy.agent` (that one is foot running Claude Code):
         `/etc/xdg/foot/foot.ini` defaults (documented there as `# name=keys` comments) with
@@ -160,8 +164,12 @@ adds that bind to the foot and Chromium lists.
 - **Omarchy plugins** (see the `omarchy` skill, its `plugins.md`, and
   `/usr/share/omarchy/shell/plugins/README.md`; the `docs/omarchy-shell.md` that README links to is
   missing on this install):
-  - `omarchy plugin add <git-url>` clones into `~/.config/omarchy/plugins/<id>/`, needs
-    `manifest.json` at the repo root (read `.id`), and runs **no install step**.
+  - `omarchy plugin add <git-url>` clones the default branch into
+    `~/.config/omarchy/plugins/<id>/`, needs `manifest.json` at the repo root (read `.id`), and
+    runs **no install step**. `update` fast-forwards to the default branch, so it overwrites
+    the plugin folder: users' sheets live outside it.
+  - `validate` needs a non-empty `kinds`, an `entryPoints` entry per kind, and that file must
+    exist. A bash-only plugin fails, hence the empty `Service.qml` (kind `service`).
   - Manifest `kinds`: `bar`, `bar-widget`, `menu`, `overlay`, `panel`, `service`. Manifests can't
     declare Hyprland keybindings or put commands on PATH, hence `setup` (#2).
   - Example manifests: `/usr/share/omarchy/shell/plugins/*/manifest.json`. Check with
