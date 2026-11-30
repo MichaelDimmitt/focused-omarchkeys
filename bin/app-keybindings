@@ -485,10 +485,12 @@ read -r monitor_height monitor_width < <(hyprctl monitors -j 2>/dev/null |
 
 # The menu cuts long rows off with "…" (it can't wrap), so make it as wide as the longest
 # row: about 10 menu units a character (they grow with the font, like the text) plus
-# padding. At least 800, at most 90% of the screen; the menu also stops at the screen edge.
+# padding. At least 800, at most 1400 (longer lines get hard to scan; mpv, the widest
+# today, needs 1350) and 90% of the screen; the menu also stops at the screen edge.
 longest=$(cut -f1 <<<"$records" | LC_ALL=C.UTF-8 awk '{ n = length($0) + (/🚫$/ ? 1 : 0); if (n > m) m = n } END { print m + 0 }')
 menu_width=$((longest * 10 + 80))
 ((menu_width < 800)) && menu_width=800
+((menu_width > 1400)) && menu_width=1400
 ((menu_width > monitor_width * 90 / 100)) && menu_width=$((monitor_width * 90 / 100))
 
 selection=$(cut -f1 <<<"$records" |
