@@ -46,6 +46,7 @@ This repo is **public**. Never commit secrets, the user's email, or personal con
 ```
 bin/app-keybindings    bash: finds the focused app, picks one source, shows the menu (or --print)
 bin/qt-app-shortcuts   python: reads the shortcut list compiled into a Qt 6 binary
+bin/app-darkmode       bash: dark/light toggle for the focused app (foot, Chromium); off by default (#14)
 sheets/chromium.txt    hand-written cheat sheet (Chromium can't list its own shortcuts)
 install                symlinks into place; to be replaced by `setup` (#2)
 README.md              current README, not yet user-ready (#7)
@@ -54,9 +55,15 @@ README.md              current README, not yet user-ready (#7)
 `install` creates:
 - `~/.local/bin/app-keybindings` → `bin/app-keybindings`
 - `~/.local/bin/qt-app-shortcuts` → `bin/qt-app-shortcuts`
+- `~/.local/bin/app-darkmode` → `bin/app-darkmode`
 - `~/.config/app-keybindings` → `sheets/` (so sheets a user adds land in this repo)
 
-The keybinding itself is one line the author added by hand to `~/.config/hypr/bindings.lua`:
+`app-darkmode enable` writes its `SUPER + SHIFT + D` bind to
+`~/.local/state/omarchy/toggles/hypr/app-darkmode.lua` (Omarchy loads every `.lua` there on
+reload); `disable` deletes it. `bindings.lua` is never touched. While enabled, `app-keybindings`
+adds that bind to the foot and Chromium lists.
+
+`app-keybindings`' own keybinding is one line the author added by hand to `~/.config/hypr/bindings.lua`:
 `o.bind("SUPER + SHIFT + K", "App keybindings", "~/.local/bin/app-keybindings")`
 
 ## How the lookup works today

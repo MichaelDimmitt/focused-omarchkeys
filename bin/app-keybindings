@@ -146,6 +146,15 @@ if [[ -z $records ]]; then
   esac
 fi
 
+# app-darkmode's binding, only while it's turned on and only for apps it can switch
+if [[ -n $records && -f ${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/toggles/hypr/app-darkmode.lua ]]; then
+  case "$class" in
+    foot|footclient|org.omarchy.agent|chromium|Chromium|chrome-*)
+      records+=$'\n'"$(printf '%-32s → %s' "SUPER + SHIFT + D" "Toggle dark/light mode")"
+      ;;
+  esac
+fi
+
 if [[ -z $records ]]; then
   msg="No keybindings found for the app with window class \"$class\". Add $sheets_dir/$class.txt"
   if [[ $print_only == true ]]; then

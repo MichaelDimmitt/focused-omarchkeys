@@ -1,0 +1,134 @@
+#!/bin/bash
+# Switch the app in the focused window between dark and light mode.
+# Off by default: "app-darkmode enable" adds the SUPER + SHIFT + D keybinding.
+#
+# Usage: app-darkmode [dark|light|--status] [--class <class>]
+#        app-darkmode enable|disable
+#
+#   foot (footclient, org.omarchy.agent): SIGUSR1 = dark, SIGUSR2 = light, sent to the
+#     window's PID. A plain foot window changes alone; a footclient window is drawn by its
+#     foot server, so every window of that server changes. foot can't report its theme, so
+#     the mode is remembered per PID in $XDG_RUNTIME_DIR/app-darkmode/.
+#   Chromium (chromium, chrome-* web apps): Omarchy makes Chromium follow the system
+#     color-scheme (gsettings), so this changes it system-wide.
+
+toggle_file="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/toggles/hypr/app-darkmode.lua"
+state_dir="${XDG_RUNTIME_DIR:-/tmp}/app-darkmode"
+action=toggle
+class=""
+
+while (($#)); do
+  case "$1" in
+    dark|light|enable|disable) action="$1" ;;
+    --status) action=status ;;
+    --class) shift; class="$1" ;;
+    *) echo "Unknown argument: $1" >&2; exit 1 ;;
+  esac
+  shift
+done
+
+enabled() { [[ -f $toggle_file ]]; }
+
+reload_hyprland() {
+  hyprctl reload >/dev/null && hyprctl configerrors
+}
+
+case "$action" in
+  enable)
+    mkdir -p "$(dirname "$toggle_file")"
+    cat >"$toggle_file" <<'EOF'
+-- Added by "app-darkmode enable". Remove with "app-darkmode disable".
+o.bind("SUPER + SHIFT + D", "Toggle dark/light mode", "~/.local/bin/app-darkmode")
+EOF
+    reload_hyprland
+    echo "app-darkmode enabled: SUPER + SHIFT + D"
+    exit 0
+    ;;
+  disable)
+    rm -f "$toggle_file"
+    rm -rf "$state_dir"
+    reload_hyprland
+    echo "app-darkmode disabled"
+    exit 0
+    ;;
+esac
+
+if ! enabled; then
+  [[ $action == status ]] && { echo "disabled"; exit 0; }
+  echo "app-darkmode is off. Run: app-darkmode enable" >&2
+  exit 1
+fi
+
+pid=""
+if [[ -z $class ]]; then
+  IFS=$'\t' read -r class pid < <(hyprctl activewindow -j 2>/dev/null | jq -r '[.class // "", (.pid // "" | tostring)] | @tsv')
+else
+  # --class given: use the first open window of that class, if any
+  pid=$(hyprctl clients -j 2>/dev/null | jq -r --arg c "$class" 'first(.[] | select(.class == $c) | .pid) // empty')
+fi
+
+# Print the result; also notify when run from the keybinding (no terminal)
+say() {
+  [[ -t 1 ]] || notify-send "Dark mode" "$1"
+  echo "$1"
+}
+
+if [[ -z $class ]]; then
+  say "No focused window"
+  exit 1
+fi
+
+# Forget foot windows that have closed
+if [[ -d $state_dir ]]; then
+  for f in "$state_dir"/*; do
+    [[ -e $f ]] || continue
+    [[ -d /proc/${f##*/} ]] || rm -f "$f"
+  done
+fi
+
+case "$class" in
+  foot|footclient|org.omarchy.agent)  # org.omarchy.agent is foot running Claude Code
+    if [[ ! $pid =~ ^[0-9]+$ ]]; then
+      say "No open foot window found"
+      exit 1
+    fi
+    current=$(cat "$state_dir/$pid" 2>/dev/null)
+    current=${current:-dark}  # foot starts in [colors-dark] unless told otherwise
+    scope="this window"
+    [[ $class == footclient ]] && scope="all windows of this foot server"
+    if [[ $action == status ]]; then
+      echo "enabled"
+      echo "foot: $current mode ($scope)"
+      exit 0
+    fi
+    target=$action
+    [[ $target == toggle ]] && { [[ $current == dark ]] && target=light || target=dark; }
+    if [[ $target == dark ]]; then sig=USR1; else sig=USR2; fi
+    kill -s "$sig" "$pid" || exit 1
+    mkdir -p "$state_dir"
+    echo "$target" >"$state_dir/$pid"
+    say "foot: $target mode ($scope)"
+    ;;
+  chromium|Chromium|chrome-*)
+    scheme=$(gsettings get org.gnome.desktop.interface color-scheme)
+    [[ $scheme == "'prefer-light'" ]] && current=light || current=dark
+    if [[ $action == status ]]; then
+      echo "enabled"
+      echo "Chromium: $current mode (system-wide)"
+      exit 0
+    fi
+    target=$action
+    [[ $target == toggle ]] && { [[ $current == dark ]] && target=light || target=dark; }
+    gsettings set org.gnome.desktop.interface color-scheme "prefer-$target" || exit 1
+    say "${target^} mode, system-wide (Chromium, GTK apps and some Electron apps)"
+    ;;
+  *)
+    if [[ $action == status ]]; then
+      echo "enabled"
+      echo "No dark mode switch for $class"
+      exit 0
+    fi
+    say "No dark mode switch for $class"
+    exit 1
+    ;;
+esac

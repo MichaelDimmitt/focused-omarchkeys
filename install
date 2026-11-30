@@ -2,6 +2,7 @@
 # Symlink app-keybindings into place. Safe to re-run.
 #   ~/.local/bin/app-keybindings   -> bin/app-keybindings
 #   ~/.local/bin/qt-app-shortcuts  -> bin/qt-app-shortcuts
+#   ~/.local/bin/app-darkmode      -> bin/app-darkmode (off until "app-darkmode enable")
 #   ~/.config/app-keybindings      -> sheets/
 set -euo pipefail
 
@@ -20,6 +21,7 @@ link() {
 mkdir -p ~/.local/bin ~/.config
 link "$repo/bin/app-keybindings" ~/.local/bin/app-keybindings
 link "$repo/bin/qt-app-shortcuts" ~/.local/bin/qt-app-shortcuts
+link "$repo/bin/app-darkmode" ~/.local/bin/app-darkmode
 link "$repo/sheets" ~/.config/app-keybindings
 
 if ! grep -q app-keybindings ~/.config/hypr/bindings.lua 2>/dev/null; then
@@ -29,3 +31,6 @@ Add this to ~/.config/hypr/bindings.lua, then run: hyprctl reload && hyprctl con
   o.bind("SUPER + SHIFT + K", "App keybindings", "~/.local/bin/app-keybindings")
 EOF
 fi
+
+echo
+echo "Dark mode switching (SUPER + SHIFT + D) is off. Turn it on with: app-darkmode enable"
