@@ -1,0 +1,132 @@
+#!/bin/bash
+# Smoke tests: did an Omarchy, Hyprland or app update break something app-keybindings relies on?
+#
+# Usage: test/smoke
+#
+# Safe to run any time: it doesn't open the menu, send keys, reload Hyprland, or touch the
+# clipboard or notifications. Checks that need Hyprland are skipped outside a Hyprland session,
+# and checks for an app are skipped when it isn't installed.
+
+repo="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+bin="$repo/bin"
+passed=0 failed=0 skipped=0
+
+# Empty config and sheet folders, so the user's own sheets and foot.ini don't change results
+empty=$(mktemp -d)
+trap 'rm -rf "$empty"' EXIT
+
+pass() { printf '  \e[32mok\e[0m    %s\n' "$1"; ((passed++)); }
+fail() { printf '  \e[31mFAIL\e[0m  %s\n' "$1"; [[ -n $2 ]] && printf '        %s\n' "$2"; ((failed++)); }
+skip() { printf '  \e[33mskip\e[0m  %s (%s)\n' "$1" "$2"; ((skipped++)); }
+
+# check <name> <command...>: pass if the command succeeds; on failure show what it printed
+check() {
+  local name="$1" out
+  shift
+  if out=$("$@" 2>&1); then pass "$name"; else fail "$name" "$(head -3 <<<"$out")"; fi
+}
+
+# rows <name> <min> <must-contain> <app-keybindings args...>: --print gives at least <min>
+# rows and a row starting with <must-contain>
+rows() {
+  local name="$1" min="$2" want="$3" out count
+  shift 3
+  out=$(XDG_CONFIG_HOME="$empty" APP_KEYBINDINGS_DIR="${sheets:-$empty}" "$bin/app-keybindings" -p "$@" 2>&1)
+  count=$(grep -c . <<<"$out")
+  if ((count < min)); then
+    fail "$name" "got $count rows, expected at least $min"
+  elif ! grep -qF -- "$want" <<<"$out"; then
+    fail "$name" "no row \"$want\""
+  else
+    pass "$name ($count rows)"
+  fi
+}
+
+has_hyprland() { [[ -n $HYPRLAND_INSTANCE_SIGNATURE ]] && hyprctl version >/dev/null 2>&1; }
+
+version() { pacman -Q "$1" 2>/dev/null | cut -d' ' -f2 || echo "not installed"; }
+
+echo "Versions"
+for pkg in omarchy hyprland foot python; do
+  printf '  %-10s %s\n' "$pkg" "$(version "$pkg")"
+done
+
+echo "Our scripts"
+for f in "$bin/app-keybindings" "$bin/app-darkmode" "$repo/install"; do
+  check "bash -n ${f#"$repo"/}" bash -n "$f"
+done
+check "python parses bin/qt-app-shortcuts" \
+  python3 -I -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' "$bin/qt-app-shortcuts"
+if command -v shellcheck >/dev/null; then
+  check "shellcheck" shellcheck "$bin/app-keybindings" "$bin/app-darkmode" "$repo/install" "$0"
+else
+  skip "shellcheck" "not installed"
+fi
+
+echo "Commands we call"
+for cmd in hyprctl jq omarchy-menu-select notify-send wl-copy python3; do
+  check "$cmd on PATH" command -v "$cmd"
+done
+check "zstd: python compression.zstd or zstd command" \
+  bash -c 'python3 -I -c "from compression import zstd" || command -v zstd'
+
+echo "Formats we parse"
+if has_hyprland; then
+  check "hyprctl activewindow -j has class, pid, address" \
+    bash -c 'hyprctl activewindow -j | jq -e "has(\"class\") and has(\"pid\") and has(\"address\")"'
+  check "hyprctl clients -j has class, pid, address" \
+    bash -c 'hyprctl clients -j | jq -e "type == \"array\" and all(.[]; has(\"class\") and has(\"pid\") and has(\"address\"))"'
+else
+  skip "hyprctl JSON" "no Hyprland session"
+fi
+
+if [[ -f /etc/xdg/foot/foot.ini ]]; then
+  # foot documents its default bindings as "# name=keys" comments; we parse those
+  rows "foot defaults from /etc/xdg/foot/foot.ini" 60 "CTRL + SHIFT + C " --class foot
+else
+  skip "foot defaults" "/etc/xdg/foot/foot.ini missing"
+fi
+
+if command -v omawrite >/dev/null; then
+  # zstd-compressed QML in the binary, with a { key:, desc: } shortcuts list
+  rows "omawrite shortcuts read from its Qt binary" 20 "CTRL + S " --class omawrite
+else
+  skip "omawrite Qt binary" "omawrite not installed"
+fi
+
+sheets="$repo/sheets" rows "web app class chrome-* uses chromium.txt" 20 "CTRL + T " --class chrome-smoke-test
+
+printf 'CTRL + Q → smoke test\n' >"$empty/foot.txt"
+sheets="$empty" rows "a sheet wins over the live source" 1 "CTRL + Q → smoke test" --class foot
+rm "$empty/foot.txt"
+
+echo "Omarchy and Hyprland"
+menu_takes_size() {
+  local file
+  file=$(command -v omarchy-menu-select) || return 1
+  grep -q -- '--width)' "$file" && grep -qE -- '--height[|)]' "$file"
+}
+check "omarchy-menu-select takes --width and --height" menu_takes_size
+check "SUPER + SHIFT + K is free in Omarchy's default bindings" \
+  bash -c '! grep -qF "SUPER + SHIFT + K" /usr/share/omarchy/default/hypr/bindings/*.lua'
+check "Omarchy loads ~/.local/state/omarchy/toggles/hypr (app-darkmode)" \
+  grep -q 'omarchy/toggles/hypr' /usr/share/omarchy/default/hypr/toggles.lua
+if has_hyprland; then
+  errors=$(hyprctl configerrors 2>&1 | tr -d '[:space:]')
+  if [[ -z $errors ]]; then pass "hyprctl configerrors is empty"
+  else fail "hyprctl configerrors is empty" "$(hyprctl configerrors | head -3)"; fi
+else
+  skip "hyprctl configerrors" "no Hyprland session"
+fi
+
+echo
+echo "$passed passed, $failed failed, $skipped skipped"
+if ((failed == 0)); then
+  cat <<'EOF'
+
+Not covered, check by hand with the real keyboard (wtype breaks key lookups):
+  - super shift k in foot opens the menu; picking "CTRL + SHIFT + C → Clipboard copy" copies
+  - super shift k in omawrite; picking "CTRL + S → Save" saves
+EOF
+fi
+((failed == 0))
