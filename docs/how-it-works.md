@@ -137,7 +137,30 @@ remove` runs no hooks, so `uninstall` has to come first.
         `TOUCHPAD PINCH` etc. Keys: `<Primary>` is CTRL, modifier order kept, a letter is
         lowercased first (GTK's `<Ctrl>O` is Ctrl+o), then `press_text … keysym`. The menu
         title is `Name=` from the `.desktop` file ("Files", "Document Viewer"). All rows 🚫.
-   3. Nothing found: a notification, and the same text copied to the clipboard with `wl-copy`
+   3. Inside foot (#6, `foot`, `footclient`, `org.omarchy.agent`, after foot's rows are found):
+      `inside_apps` follows what runs on the terminal. Start at foot's child (the shell), take
+      its terminal's foreground process (`tpgid`, field 8 of `/proc/<pid>/stat`), and look at
+      its name:
+      - `tmux: client`: the panes belong to the tmux *server*, which isn't under foot. So ask
+        tmux which pane this client shows: `tmux [-L|-S from the client's args] display -p -c
+        <client's tty> '#{pane_pid}'`, then that pane's foreground process.
+      - `herdr`: `herdr [--session X] pane process-info --current` →
+        `foreground_process_group_id`. (Its server can be under the client or not.)
+      - `nvim`: stop. Anything else: stop.
+      Up to 6 layers. Rows: `<program>.txt` sheet, else tmux/herdr from Omarchy's
+      `omarchy-menu-*-keybindings --print`, nvim from `nvim_bindings`. Innermost first; each
+      outer layer's rows get ` (<name>)` added; the title becomes `nvim in tmux in foot`.
+      Nothing inside → foot's rows unchanged. `--pid` sets the terminal's PID (the check uses
+      a `script` pretend terminal running a tmux client of its own, so no window opens).
+      - nvim: every nvim listens on `$XDG_RUNTIME_DIR/nvim.<pid>.0`; the window's nvim may be a
+        UI whose `--embed` child holds the socket, so its children are tried too. `nvim --clean
+        -n -i NONE --server <sock> --remote-expr "luaeval('(function() … end)()')"` (luaeval
+        takes an expression, hence the function) returns `mode<TAB>lhs<TAB>text` lines:
+        modes n, x, o, i, c, t; buffer-local maps first (they win), `<Plug>`/`<SNR>` left out,
+        `keytrans(lhsraw)` for the keys. Timeout 3 s. Keys: `<C-W>` → `CTRL + W` (nvim can't
+        tell `<C-W>` from `<C-w>`), `<Space>ff` → `SPACE F F`, `K` → `SHIFT + K`, `<PageUp>`
+        → `PAGE UP`. All rows 🚫.
+   4. Nothing found: a notification, and the same text copied to the clipboard with `wl-copy`
       (notifications can't be copied from).
 3. Records are `KEYS → description<TAB>kind<TAB>arg`. Only field 1 goes to
    `omarchy-menu-select`, and the picked line is matched back with `awk '$1 == selection'`,
@@ -229,7 +252,8 @@ remove` runs no hooks, so `uninstall` has to come first.
   (GTK 3 + WebKit, a web page), gliff (GTK 4, no shortcuts window; its README has one key in
   prose), Pinta (#34), Obsidian (#35). Moonlight's in-stream keys appear only in help
   sentences. Superwhisper's settings window (`com.superwhisper.settings`) is foot running a
-  TUI, so it's #6.
+  TUI under its own class; with cliamp and disktree it's a follow-up to #6 (inside-foot
+  detection only runs for foot's own classes).
 - **Obsidian updates itself** into `~/.config/obsidian/obsidian-<version>.asar` on first
   launch and runs that, not `/usr/lib/obsidian/obsidian.asar` (seen once: after that update
   it exited without a window).
@@ -265,6 +289,7 @@ focused-omarchkeys -p --class org.gnome.Evince                # Document Viewer:
 focused-omarchkeys -p --class com.moonlight_stream.Moonlight  # tooltip names (2 rows)
 focused-omarchkeys -p --class omasnap                         # README tables (70 rows)
 focused-omarchkeys -p --class libreoffice-writer              # LibreOffice settings (178 rows; calc 155)
+focused-omarchkeys -p --class foot --pid <foot pid>           # nvim in tmux in foot: nvim's rows, then (tmux), then (foot)
 bin/focused-omarchkeys-demo; bin/focused-omarchkeys-demo --close # every app on one workspace, with row counts
 printf 'CTRL + Q → test\n' > sheets/foot.txt && focused-omarchkeys -p --class foot; rm sheets/foot.txt  # sheet wins
 hyprctl dispatch 'hl.dsp.exec_cmd("~/.local/bin/focused-omarchkeys")'; sleep 1.5; pgrep -af omarchy-menu-select; omarchy menu close

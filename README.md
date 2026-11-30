@@ -38,6 +38,11 @@ So: 💥 press `super shift k` in any app 💥 and get a searchable menu of that
 - 🧩 **Works with** foot, Chromium and web apps, Omarchy's own apps (omawrite, Hype, Monologue,
   Omacut, signed, omacalc, omasnap), Files, Document Viewer, mpv, imv, LibreOffice, Moonlight
   and more.
+- 🪟 **Sees inside foot:** with tmux, herdr or nvim running in foot, their keys come first
+  (innermost first: nvim's, then tmux's), and the rows of the apps around them are tagged
+  `(tmux)`, `(foot)`. nvim's keys are asked from the nvim you have open, so they include your
+  plugins and the keys for the open file; other modes are tagged `(visual)`, `(insert)`. These
+  rows are shown only (🚫) for now.
 - 🪄 **Pick a row and it presses the keys for you**, in foot, Chromium, Omarchy's own apps, and
   any app with a cheat sheet. Rows marked 🚫 are shown only, for now.
 - 📝 **Add your own cheat sheet** for any app it can't read, or to replace what it finds.
@@ -150,4 +155,5 @@ While it's on, `super shift d` shows up in the foot and Chromium menus too.
   [docs/where-keys-come-from.md](docs/where-keys-come-from.md).
 - A printable cheat sheet of Omarchy's own keys (windows, workspaces, tmux, herdr, nvim,
   Chromium): [docs/omarchy-keybindings.md](docs/omarchy-keybindings.md).
-- Not done yet: spotting tmux, herdr or nvim running inside a terminal (it shows foot's keys).
+- Not done yet: terminal apps that open in a window of their own (Superwhisper's settings,
+  cliamp, disktree) show "not found".
