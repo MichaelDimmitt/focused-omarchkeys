@@ -297,6 +297,7 @@ To move between chromium windows, use `alt tab` or `super arrow`.<br/>
 `tab` / `shift tab` - cycle completions forward / back (menu-complete)<br/>
 
 ## compose key (shift caps lock, then type the sequence)
+`super ctrl e` - emoji picker: search every emoji by name. The compose emoji below are quick keys for ten of them.<br/>
 `compose m s` 😄, `m c` 😂, `m l` 😍, `m h` ❤️, `m y` 👍, `m n` 👎, `m p` 🙏, `m o` 👌, `m x` 🎉, `m 1` 💯<br/>
 `compose space space` - em dash —<br/>
 `compose space n` / `compose space e` - your name / email, once you fill them in `~/.XCompose`<br/>
