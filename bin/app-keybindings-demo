@@ -8,21 +8,32 @@
 # Prints a table of each window: its class and how many rows the menu shows, or "not found".
 # Apps that aren't installed are skipped. Apps that join a running process (Nautilus,
 # Chromium, LibreOffice) still get their own window, and --close closes only that window.
+# imv opens after the others: loading its big picture while 20 apps start seemed to make it miss
+# Hyprland's "are you alive?" check, which shows an "Application Not Responding" box.
+#
+# The demo's windows are listed in $XDG_RUNTIME_DIR/app-keybindings-demo.windows as
+# "address<TAB>pid". Hyprland can give a closed window's address to a new one, so --close
+# closes a window only when both its address and its pid still match.
 
 here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 state="${XDG_RUNTIME_DIR:-/tmp}/app-keybindings-demo.windows"
 
 clients() { hyprctl clients -j 2>/dev/null; }
 
+# The listed demo windows that are still open, same address and same pid
+still_open() {
+  [[ -f $state ]] || return 0
+  grep -xFf <(clients | jq -r '.[] | "\(.address)\t\(.pid)"') "$state"
+}
+
 if [[ $1 == --close ]]; then
-  [[ -f $state ]] || { echo "No demo windows to close"; exit 0; }
-  open=$(clients | jq -r '.[].address')
-  while read -r address; do
-    grep -qxF "$address" <<<"$open" &&
+  open=$(still_open)
+  while IFS=$'\t' read -r address _; do
+    [[ -n $address ]] &&
       hyprctl dispatch "hl.dsp.window.close({ window = \"address:$address\" })" >/dev/null
-  done <"$state"
+  done <<<"$open"
   rm -f "$state"
-  echo "Closed the demo windows"
+  echo "Closed $(grep -c . <<<"$open") demo windows"
   exit 0
 fi
 
@@ -49,7 +60,6 @@ apps=(
   "chromium|chromium --new-window about:blank"
   "hype|hype open" "monologue|monologue" "omacut|omacut" "signed|signed open" "omacalc|omacalc"
   "mpv|mpv --idle=yes --force-window=yes"
-  "imv|imv '$image'"
   "nautilus|nautilus --new-window"
   "evince|evince"
   "moonlight|moonlight"
@@ -57,17 +67,26 @@ apps=(
   "libreoffice|libreoffice --writer" "libreoffice|libreoffice --calc"
   "pinta|pinta" "obsidian|obsidian" "localsend|localsend" "gliff|gliff" "aether|aether"
 )
+# Opened once the others have their windows (see the top)
+later=("imv|imv '$image'")
+
+# Drop listed windows that are gone, so an old address can't match a new window
+kept=$(still_open)
+printf '%s' "${kept:+$kept$'\n'}" >"$state"
 
 before=$(clients | jq -r '.[].address')
 launched=0
-for app in "${apps[@]}"; do
-  program="${app%%|*}" cmd="${app#*|}"
-  command -v "$program" >/dev/null || { echo "skip  $program (not installed)"; continue; }
-  [[ $cmd == *"''"* ]] && { echo "skip  $program (no image to open)"; continue; }
-  hyprctl dispatch "hl.dsp.exec_cmd(\"${cmd//\"/\\\"}\", { workspace = \"$workspace silent\" })" >/dev/null
-  ((launched++))
-done
-echo "Opening $launched apps on workspace $workspace…"
+# launch <program|command>...: open each installed one on the demo workspace
+launch() {
+  local app program cmd
+  for app in "$@"; do
+    program="${app%%|*}" cmd="${app#*|}"
+    command -v "$program" >/dev/null || { echo "skip  $program (not installed)"; continue; }
+    [[ $cmd == *"''"* ]] && { echo "skip  $program (no image to open)"; continue; }
+    hyprctl dispatch "hl.dsp.exec_cmd(\"${cmd//\"/\\\"}\", { workspace = \"$workspace silent\" })" >/dev/null
+    ((launched++))
+  done
+}
 
 # The windows opened since the start: "address<US>class<US>workspace<US>title" lines. The
 # separator isn't whitespace, so an empty class (a window still starting) stays empty.
@@ -77,23 +96,32 @@ new_windows() {
     [.address, .class, (.workspace.id | tostring), .title] | join("\u001f")'
 }
 
-# Wait until every app has a window, or no new window came for 5s (up to 30s). Some apps
-# don't open one (Obsidian can exit after updating itself). Then 2s more, for windows that
-# get their class late (LibreOffice).
-last=-1 still=0
-for _ in $(seq 60); do
-  sleep 0.5
-  count=$(new_windows | grep -c .)
-  ((count >= launched)) && break
-  if ((count == last)); then
-    ((++still >= 10)) && break
-  else
-    still=0 last=$count
-  fi
-done
+# Wait until every app opened so far has a window, or no new window came for 5s (up to
+# 30s). Some apps don't open one (Obsidian can exit after updating itself).
+wait_for_windows() {
+  local last=-1 still=0 count
+  for _ in $(seq 60); do
+    sleep 0.5
+    count=$(new_windows | grep -c .)
+    ((count >= launched)) && return
+    if ((count == last)); then
+      ((++still >= 10)) && return
+    else
+      still=0 last=$count
+    fi
+  done
+}
+
+launch "${apps[@]}"
+echo "Opening $launched apps on workspace $workspace…"
+wait_for_windows
+launch "${later[@]}"
+wait_for_windows
+# 2s more, for windows that get their class late (LibreOffice)
 sleep 2
 new=$(new_windows)
-cut -d $'\x1f' -f1 <<<"$new" | grep . >>"$state"
+clients | jq -r --arg n "$(cut -d $'\x1f' -f1 <<<"$new")" '($n | split("\n")) as $new |
+  .[] | select(.address as $a | $new | index($a)) | "\(.address)\t\(.pid)"' >>"$state"
 
 # Windows of an app that was already running (Chromium, Nautilus) open where you are
 while IFS=$'\x1f' read -r address _ on _; do
