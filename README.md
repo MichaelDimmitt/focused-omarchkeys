@@ -53,8 +53,18 @@ clipboard, since notifications can't be copied from.
   lists the same way, and `qt-app-shortcuts` can read any of them.
 - **QML**: the language Qt apps use to describe their windows. The shortcut lists are
   written in it.
+- **mpv**: the video player Omarchy opens videos with. It's controlled almost entirely from
+  the keyboard and has no menus, so its keys are hard to discover. The name comes from
+  MPlayer, the older player it grew out of. It ships its full default key list as a text
+  file, which is what this reads.
+- **imv**: the image viewer Omarchy opens pictures with (short for "image viewer"). Like mpv
+  it's keyboard-driven with no menus. Its default keys are built into the program, so they're
+  written out in `sheets/defaults/imv.txt`; your own imv keys are read from its config file.
 - **Cheat sheet**: a hand-written text file listing an app's shortcuts, one
   `KEYS → description` per line, for apps that can't list their own (like Chromium).
+- **Defaults file** (`sheets/defaults/`): a hand-written list of an app's built-in keys, used
+  only when the app can't be read. Unlike a cheat sheet it never hides your own config for
+  that app: your keys are shown on top of it.
 - **🚫** at the end of a row: the menu only shows that shortcut. Picking it does nothing.
   Picking any other row runs the shortcut in the app.
 
