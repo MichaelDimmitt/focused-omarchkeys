@@ -7,7 +7,8 @@ users need is in the README.
 ## Layout
 
 ```
-bin/focused-omarchkeys    bash: finds the focused app, picks one source, shows the menu (or --print)
+bin/focused-omarchkeys    bash: finds the focused app, picks one source, shows the menu (or --print); setup/uninstall/bind/unbind go to the next file
+bin/focused-omarchkeys-setup  bash: setup, uninstall, bind, unbind (#2, #4); "conflicts" and "current-key" for the check
 bin/qt-app-shortcuts   python: reads the shortcut list compiled into a Qt 6 binary; --sheet adds keys to sheet rows
 bin/gtk-app-shortcuts  python: reads a GTK app's shortcuts window from its binary (Nautilus, Evince); --missing lists items with no key
 bin/readme-shortcuts   python: reads "| Input | Action |" key tables under one heading of a README (omasnap)
@@ -23,27 +24,40 @@ sheets/defaults/imv.txt  imv's built-in keys, in imv's config format (one-letter
 sheets/defaults/nautilus.txt  keys Nautilus sets in its code (action-name key …, GTK syntax); used only for items with no key in the binary
 manifest.json          Omarchy plugin manifest (id dimmitt.focused-omarchkeys, kind service)
 Service.qml            empty on purpose: `omarchy plugin validate` needs one QML entry point that exists
-install                symlinks into place from wherever the repo is; to be replaced by `setup` (#2)
+install                old name: runs `focused-omarchkeys setup`
 docs/where-keys-come-from.md  each app's key source, apps with nothing to read, words used (moved out of the README)
 README.md              for users: what it does, install, cheat sheets (#7)
 ```
 
-`install` creates:
-- `~/.local/bin/focused-omarchkeys` → `bin/focused-omarchkeys`
-- `~/.local/bin/qt-app-shortcuts` → `bin/qt-app-shortcuts`
-- `~/.local/bin/gtk-app-shortcuts` → `bin/gtk-app-shortcuts`
-- `~/.local/bin/app-darkmode` → `bin/app-darkmode`
-- `~/.local/bin/focused-omarchkeys-check` → `bin/focused-omarchkeys-check`
-- `~/.config/focused-omarchkeys/`, a real folder for the user's own sheets. An older install's
-  link to `sheets/` is turned into a folder, keeping any sheet git doesn't track.
+`focused-omarchkeys setup` (works from any folder: it finds the repo with `readlink -f`):
+- links `focused-omarchkeys`, `qt-app-shortcuts`, `gtk-app-shortcuts`, `app-darkmode`,
+  `focused-omarchkeys-check` from `bin/` into `~/.local/bin`
+- makes `~/.config/focused-omarchkeys/`, a real folder for the user's own sheets. An older
+  install's link to `sheets/` is turned into a folder, keeping any sheet git doesn't track.
+- runs `focused-omarchkeys-check --deps` (only "Commands we call", so there's one list)
+- runs `bind` with the key already in the bind file, else `SUPER + SHIFT + K`
 
-`app-darkmode enable` writes its `SUPER + SHIFT + D` bind to
-`~/.local/state/omarchy/toggles/hypr/app-darkmode.lua` (Omarchy loads every `.lua` there on
-reload); `disable` deletes it. `bindings.lua` is never touched. While enabled, `focused-omarchkeys`
-adds that bind to the foot and Chromium lists.
+`bind` writes `~/.local/state/omarchy/toggles/hypr/focused-omarchkeys.lua` (one `o.bind`
+line); Omarchy loads every `.lua` there on reload. Order: tidy the key text (`super+alt+k` →
+`SUPER + ALT + K`; only letters, digits and `_`, so nothing can break out of the Lua string),
+check other binds on it, then offer to move a hand-written bind, then write and reload.
+- Clash check: `hyprctl binds -j`, same `modmask` and `key`, any bind not described
+  `App keybindings`. Modifier bits are Hyprland's fixed ones (SHIFT 1, CTRL 4, ALT 8,
+  SUPER 64). Asks before taking a used key; `--force` or no terminal answer skips the ask
+  (no terminal = no). Without Hyprland running it can't check, and says so.
+- Hand-written bind: a non-comment line in `~/.config/hypr/*.lua` containing
+  `focused-omarchkeys`. Only on a typed `y` is it commented out (backup `<file>.bak.<time>`);
+  otherwise nothing is written, so there's never two binds.
+- If `hyprctl configerrors` isn't empty after the reload, the old file is put back.
 
-`focused-omarchkeys`' own keybinding is one line the author added by hand to `~/.config/hypr/bindings.lua`:
-`o.bind("SUPER + SHIFT + K", "App keybindings", "~/.local/bin/focused-omarchkeys")`
+`unbind` deletes the file. `uninstall` runs `unbind`, `app-darkmode disable` and
+`focused-omarchkeys-check --on-update disable` (each only if it's on), and removes the
+`~/.local/bin` links that point into this repo. The sheets folder stays. `omarchy plugin
+remove` runs no hooks, so `uninstall` has to come first.
+
+`app-darkmode enable` writes its `SUPER + SHIFT + D` bind the same way, to
+`~/.local/state/omarchy/toggles/hypr/app-darkmode.lua`; `disable` deletes it. While enabled,
+`focused-omarchkeys` adds that bind to the foot and Chromium lists.
 
 ## How the lookup works today
 
@@ -183,7 +197,8 @@ adds that bind to the foot and Chromium lists.
   `hyprctl dispatch exec …` form errors.
 - **`SUPER + SHIFT + K` is free** on stock Omarchy 4.5: not in
   `/usr/share/omarchy/default/hypr/bindings/*.lua`. List all bindings with
-  `omarchy menu keybindings --print`.
+  `omarchy menu keybindings --print`. `SUPER + ALT + K` (tmux) and `SUPER + CTRL + K` (herdr)
+  are taken, so examples use `SUPER + CTRL + SHIFT + K`.
 - **Omarchy's `super k` menu writes `SUPER SHIFT + D`** (no `+` between modifiers, fixed order
   SUPER SHIFT CTRL ALT, plus key renames). Undocumented; the rules are in
   `/usr/share/omarchy/bin/omarchy-menu-keybindings`. We keep `SUPER + SHIFT + D` on purpose:
@@ -238,6 +253,7 @@ itself never calls an AI or sends anything, and the report never includes config
 ```bash
 test/smoke
 bash -n bin/focused-omarchkeys
+d=$(mktemp -d); env -u HYPRLAND_INSTANCE_SIGNATURE HOME=$d ./install </dev/null  # setup in a scratch HOME, no reload
 focused-omarchkeys -p --class foot                          # foot live source
 focused-omarchkeys -p --class omawrite                      # Qt binary reader (23 shortcuts)
 focused-omarchkeys -p --class chrome-chatgpt.com__-Default  # web app → chromium.txt

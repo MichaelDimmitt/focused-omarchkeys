@@ -45,7 +45,7 @@ How the code works (files, how each app's keys are found, test commands) is in
   keeping its checklist comment current. Rows from new sources are 🚫; running them is #25.
 - Then **#1** plugin packaging: bring the options to the author, don't pick alone. Read
   Discussions #11, #12 and #15 first (#15: `app-darkmode` is a revert candidate if it blocks).
-- Then **#2** setup with **#4** bind, **#3** sync, **#7** README. **#8** tests alongside any.
+- Then **#7** README (#2 setup and #4 bind: PR open). **#8** tests alongside any. #3 sync was closed: keys are read live.
   **#5**, **#6**, **#9** are independent.
 
 ## Checks

@@ -14,7 +14,7 @@ ok() { printf '  \e[32mok\e[0m    %s\n' "$1"; }
 bad() { printf '  \e[31mFAIL\e[0m  %s\n' "$1"; failed=1; }
 
 echo "Our scripts"
-for f in "$bin/focused-omarchkeys" "$bin/app-darkmode" "$bin/focused-omarchkeys-check" "$bin/focused-omarchkeys-demo" "$repo/install"; do
+for f in "$bin/focused-omarchkeys" "$bin/app-darkmode" "$bin/focused-omarchkeys-check" "$bin/focused-omarchkeys-setup" "$bin/focused-omarchkeys-demo" "$repo/install"; do
   if bash -n "$f"; then ok "bash -n ${f#"$repo"/}"; else bad "bash -n ${f#"$repo"/}"; fi
 done
 for f in qt-app-shortcuts gtk-app-shortcuts readme-shortcuts libreoffice-shortcuts; do
@@ -25,7 +25,7 @@ for f in qt-app-shortcuts gtk-app-shortcuts readme-shortcuts libreoffice-shortcu
   fi
 done
 if command -v shellcheck >/dev/null; then
-  if shellcheck "$bin/focused-omarchkeys" "$bin/app-darkmode" "$bin/focused-omarchkeys-check" "$bin/focused-omarchkeys-demo" "$repo/install" "$0"; then
+  if shellcheck "$bin/focused-omarchkeys" "$bin/app-darkmode" "$bin/focused-omarchkeys-check" "$bin/focused-omarchkeys-setup" "$bin/focused-omarchkeys-demo" "$repo/install" "$0"; then
     ok "shellcheck"
   else
     bad "shellcheck"

@@ -3,6 +3,7 @@
 # app update.
 #
 # Usage: focused-omarchkeys-check                  print every check
+#        focused-omarchkeys-check --deps           only check the commands we call (setup runs this)
 #        focused-omarchkeys-check --report         print nothing if all pass; on a failure write
 #                                                  /tmp/focused-omarchkeys-report.md (one file,
 #                                                  overwritten, gone on reboot) and print one line
@@ -19,10 +20,12 @@ issues_url="https://github.com/MichaelDimmitt/focused-omarchkeys/issues"
 report_file="/tmp/focused-omarchkeys-report.md"
 hook_file="$HOME/.config/omarchy/hooks/post-update.d/focused-omarchkeys-check"
 mode=print
+deps_only=false
 
 case "$1" in
   "") ;;
   --report) mode=report ;;
+  --deps) deps_only=true ;;
   --on-update)
     case "$2" in
       enable)
@@ -100,6 +103,25 @@ menu_takes_size() {
   grep -q -- '--width)' "$file" && grep -qE -- '--height[|)]' "$file"
 }
 
+# setup -> bind -> unbind -> uninstall with HOME in an empty folder and no Hyprland (no reloads)
+# shellcheck disable=SC2329  # called through check
+setup_round_trip() {
+  local home="$empty/home" file
+  file="$home/.local/state/omarchy/toggles/hypr/focused-omarchkeys.lua"
+  run() { env -u HYPRLAND_INSTANCE_SIGNATURE -u XDG_STATE_HOME -u XDG_CONFIG_HOME HOME="$home" "$here/focused-omarchkeys" "$@" </dev/null >/dev/null; }
+  mkdir -p "$home"
+  run setup || { echo "setup failed"; return 1; }
+  [[ -L $home/.local/bin/focused-omarchkeys ]] || { echo "setup: no link in ~/.local/bin"; return 1; }
+  grep -qF 'o.bind("SUPER + SHIFT + K"' "$file" || { echo "setup: no default bind"; return 1; }
+  run bind super+alt+k || { echo "bind failed"; return 1; }
+  grep -qF 'o.bind("SUPER + ALT + K"' "$file" || { echo "bind: key not changed"; return 1; }
+  run bind 'SUPER + "K' && { echo "bind took a key with a quote"; return 1; }
+  run unbind && [[ ! -e $file ]] || { echo "unbind left the file"; return 1; }
+  run uninstall && [[ ! -e $home/.local/bin/focused-omarchkeys ]] || { echo "uninstall left the link"; return 1; }
+  [[ -d $home/.config/focused-omarchkeys ]] || { echo "uninstall removed the sheets folder"; return 1; }
+  rm -rf "$home"
+}
+
 versions() {
   local pkg
   for pkg in omarchy hyprland foot python; do
@@ -109,7 +131,7 @@ versions() {
   printf '%-16s %s\n' focused-omarchkeys "$(git -C "$repo" rev-parse --short HEAD 2>/dev/null || echo unknown)"
 }
 
-if [[ $mode == print ]]; then
+if [[ $mode == print ]] && ! $deps_only; then
   echo "Versions"
   versions | sed 's/^/  /'
 fi
@@ -120,6 +142,11 @@ for cmd in hyprctl jq omarchy-menu-select notify-send wl-copy python3; do
 done
 check "zstd: python compression.zstd or zstd command" \
   bash -c 'python3 -I -c "from compression import zstd" || command -v zstd'
+if $deps_only; then
+  ((failed == 0)) && exit 0
+  echo "Missing: install what failed above (e.g. sudo pacman -S jq wl-clipboard libnotify zstd)"
+  exit 1
+fi
 
 section "Formats we parse"
 if has_hyprland; then
@@ -270,8 +297,21 @@ else
   skip "manifest.json passes omarchy plugin validate" "omarchy not installed"
 fi
 check "omarchy-menu-select takes --width and --height" menu_takes_size
-check "SUPER + SHIFT + K is free in Omarchy's default bindings" \
-  bash -c '! grep -qF "SUPER + SHIFT + K" /usr/share/omarchy/default/hypr/bindings/*.lua'
+menu_key=$("$here/focused-omarchkeys-setup" current-key)
+# shellcheck disable=SC2016  # $1 is for the inner bash
+check "$menu_key (the menu key) is free in Omarchy's default bindings" \
+  bash -c '! grep -qF "$1" /usr/share/omarchy/default/hypr/bindings/*.lua' _ "$menu_key"
+if has_hyprland; then
+  # Names of the other binds stay out of the report: they can come from the user's config
+  if "$here/focused-omarchkeys-setup" conflicts "$menu_key" >/dev/null; then
+    pass "no other bind uses $menu_key"
+  else
+    fail "no other bind uses $menu_key" "run: focused-omarchkeys-setup conflicts \"$menu_key\", then pick another key with focused-omarchkeys bind"
+  fi
+else
+  skip "no other bind uses $menu_key" "no Hyprland session"
+fi
+check "setup, bind, unbind and uninstall work (in an empty folder)" setup_round_trip
 check "Omarchy loads ~/.local/state/omarchy/toggles/hypr (app-darkmode)" \
   grep -q 'omarchy/toggles/hypr' /usr/share/omarchy/default/hypr/toggles.lua
 if has_hyprland; then
