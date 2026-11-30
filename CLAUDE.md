@@ -115,6 +115,10 @@ adds that bind to the foot and Chromium lists.
 - **`SUPER + SHIFT + K` is free** on stock Omarchy 4.5: not in
   `/usr/share/omarchy/default/hypr/bindings/*.lua`. List all bindings with
   `omarchy menu keybindings --print`.
+- **Omarchy's `super k` menu writes `SUPER SHIFT + D`** (no `+` between modifiers, fixed order
+  SUPER SHIFT CTRL ALT, plus key renames). Undocumented; the rules are in
+  `/usr/share/omarchy/bin/omarchy-menu-keybindings`. We keep `SUPER + SHIFT + D` for now;
+  discussion #16 has the full list and the option to match Omarchy later.
 - **Testing the missing-sheet path overwrites the user's clipboard.** Don't run it without asking.
 
 ## Testing
