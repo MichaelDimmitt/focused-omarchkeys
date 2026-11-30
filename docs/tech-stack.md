@@ -37,7 +37,7 @@ There are no tests, no CI and no plugin manifest yet (#1, #2, #8).
 - **Text sheets for Chromium: yes.** Chromium has no way to list its shortcuts.
 - **`send_key_state` for running a shortcut: right for Hyprland, with a known limit.** Keys
   that need Shift to type (`plus`, `?`) are never found, and after using `wtype` key lookups
-  fail (see CLAUDE.md). `wtype` and `ydotool` have worse problems here.
+  fail (see docs/how-it-works.md). `wtype` and `ydotool` have worse problems here.
 
 ## Where it will strain
 
