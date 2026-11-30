@@ -22,7 +22,8 @@ sheets/chromium.txt    hand-written cheat sheet (Chromium can't list its own sho
 sheets/defaults/imv.txt  imv's built-in keys, in imv's config format (one-letter keys can't be read from the binary); read under the live config, never wins over it
 sheets/defaults/nautilus.txt  keys Nautilus sets in its code (action-name key …, GTK syntax); used only for items with no key in the binary
 install                symlinks into place; to be replaced by `setup` (#2)
-README.md              current README, not yet user-ready (#7)
+docs/where-keys-come-from.md  each app's key source, apps with nothing to read, words used (moved out of the README)
+README.md              for users: what it does, install, cheat sheets (#7)
 ```
 
 `install` creates:
@@ -145,7 +146,7 @@ adds that bind to the foot and Chromium lists.
 ## Things learned the hard way
 
 - **Omarchy's menu can't wrap a row or show it in full on hover**, so the width is set from
-  the longest row (README, "Menu width").
+  the longest row (`docs/where-keys-come-from.md`, "Menu width").
 - **Qt 6 apps store QML zstd-compressed, not zlib.** Search the binary for the zstd magic
   `28 b5 2f fd` and decompress. Omarchy's own Qt apps each have a shortcuts window,
   each written differently: omawrite `{ key: "Ctrl+S", desc: "Save" }` (`ShortcutsDialog.qml`,
