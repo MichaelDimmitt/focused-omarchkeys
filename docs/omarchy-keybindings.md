@@ -9,11 +9,144 @@ This is a **snapshot from Omarchy 4.5.0 (2026-11-22)** and will go stale. For th
 * `super shift k` - keybindings for the focused app (this repo)
 * Defaults live in `/usr/share/omarchy/default/hypr/bindings/*.lua`. Your own changes go in `~/.config/hypr/bindings.lua` (`o.bind`, `o.rebind`, `hl.unbind`).
 
+## vim commands
+`super shift n` - open nvim (LazyVim, via omarchy-nvim)<br/>
+`space` - leader. Press it and wait for which-key to list everything.<br/>
+6 modes of vim: https://www.geeksforgeeks.org/the-six-modes-of-vim-editor
+#### LazyVim essentials
+1. `space space` - find files
+2. `space /` - grep across the project
+3. `space e` - file explorer
+4. `space ,` - switch buffer
+5. `space g g` - lazygit
+6. `space c a` - code action, `g d` - go to definition, `K` - hover docs
+7. `space q q` - quit all
+#### navigating in normal mode
+1. gg - navigate to top
+2. shift + g - navigate to bottom
+3. 0 - beginning of line
+4. $ - end of line
+#### switch to insert mode from normal mode
+1. shift i - enter insert mode and move cursor to beginning of line
+2. shift a - enter insert mode and move cursor to end of line
+3. esc - move from insert mode back to normal mode.
+#### other normal mode commands
+1. `esc :` - for entering vim commands.
+2. `esc :wq` - escape write and quit
+3. ctrl v - enter visual block mode
+
+## tmux commands
+`super alt return` - open a terminal in tmux<br/>
+`ctrl space` - leader (`ctrl b` also works)<br/>
+`<leader> ?` - show tmux keybindings<br/>
+`super alt k` - search tmux keybindings<br/>
+`<leader> q` - reload config<br/>
+
+* panes (no leader needed)<br/>
+`alt return` - split vertically (`<leader> h`)<br/>
+`alt shift return` - split horizontally (`<leader> v`)<br/>
+`alt escape` - kill pane (`<leader> x`)<br/>
+`ctrl alt arrow` - focus pane in that direction<br/>
+`ctrl alt shift arrow` - resize pane<br/>
+`<leader> z` - zoom pane (tmux default)<br/>
+
+* windows<br/>
+`<leader> c` - create window<br/>
+`<leader> r` - rename window<br/>
+`<leader> k` - kill window<br/>
+`alt 1..9` - switch to window n<br/>
+`alt left` / `alt right` - previous / next window<br/>
+`alt shift left` / `alt shift right` - move window left / right<br/>
+
+* sessions<br/>
+`<leader> C` - create session<br/>
+`<leader> R` - rename session<br/>
+`<leader> K` - kill session<br/>
+`<leader> P` / `<leader> N` or `alt up` / `alt down` - previous / next session<br/>
+`<leader> s` - session picker (tmux default)<br/>
+`<leader> d` - detach (tmux default)<br/>
+
+* copy mode (vi keys)<br/>
+`<leader> [` - enter copy mode<br/>
+`v` - begin selection<br/>
+`y` - copy selection and exit<br/>
+
+## herdr commands
+`super ctrl return` - open a terminal in herdr<br/>
+`ctrl space` - leader<br/>
+`<leader> ?` - help, `<leader> s` - settings, `<leader> q` - reload config, `<leader> d` - detach<br/>
+`super ctrl k` - search herdr keybindings<br/>
+
+* workspaces<br/>
+`<leader> w` - workspace picker, `<leader> g` - goto<br/>
+`<leader> C` - new workspace, `<leader> G` - new git worktree<br/>
+`<leader> R` - rename workspace, `<leader> K` - close workspace<br/>
+`alt up` / `alt down` - previous / next workspace<br/>
+
+* tabs<br/>
+`<leader> c` - new tab, `<leader> r` - rename tab, `<leader> k` - close tab<br/>
+`alt left` / `alt right` - previous / next tab<br/>
+`alt shift left` / `alt shift right` - move tab<br/>
+`alt 1..9` - switch to tab n<br/>
+
+* panes<br/>
+`alt return` - split horizontal, `alt shift return` - split vertical<br/>
+`alt escape` - close pane<br/>
+`ctrl alt arrow` - focus pane, `ctrl alt shift arrow` - resize pane<br/>
+`<leader> tab` / `<leader> shift tab` - cycle panes, `<leader> ;` - last pane<br/>
+`<leader> z` - zoom, `<leader> b` - toggle sidebar<br/>
+`<leader> e` - edit scrollback, `<leader> [` - copy mode<br/>
+`ctrl v` - paste image to a remote session<br/>
+
+## terminal commands (foot)
+`super return` - open a terminal (foot)<br/>
+`super shift k` - search foot's keybindings (this repo)<br/>
+`ctrl shift c` - copy (or `super c`)<br/>
+`ctrl shift v` - paste (or `super v`)<br/>
+`ctrl shift r` - search scrollback<br/>
+`ctrl +` / `ctrl -` / `ctrl 0` - font bigger / smaller / reset<br/>
+`shift page up` / `shift page down` - scroll<br/>
+`ctrl shift n` - new terminal window in same directory<br/>
+`ctrl shift o` - url mode (pick a link with the keyboard)<br/>
+`ctrl shift u` - unicode input<br/>
+
+## chromium commands
+`super shift b` - open chromium. On linux, mac `command` becomes `ctrl`.<br/>
+`super shift k` - search chromium's keybindings (this repo)<br/>
+* move between tabs<br/>
+`ctrl tab` / `ctrl shift tab` - next / previous tab<br/>
+`ctrl page down` / `ctrl page up` - next / previous tab (same thing)<br/>
+`ctrl 1..8` - jump to tab 1..8<br/>
+`ctrl 9` - jump to the last tab<br/>
+`ctrl shift a` - search open tabs by name<br/>
+`ctrl shift page down` / `ctrl shift page up` - move current tab right / left<br/>
+
+* open and close tabs<br/>
+`ctrl t` - new tab<br/>
+`ctrl w` - close tab<br/>
+`ctrl shift t` - reopen last closed tab<br/>
+`ctrl n` - new window, `ctrl shift n` - new incognito window<br/>
+
+* within a tab<br/>
+`ctrl l` - focus address bar<br/>
+`alt left` / `alt right` - back / forward<br/>
+`ctrl f` - find on page<br/>
+`ctrl r` - reload<br/>
+
+* web apps (they're chromium windows)<br/>
+`shift alt l` - copy url from a web app<br/>
+`shift alt d` - download video from a web app<br/>
+
+* gotcha<br/>
+`alt tab` is taken by hyprland (switches windows), so use `ctrl tab` for tabs.<br/>
+To move between chromium windows, use `alt tab` or `super arrow`.<br/>
+
 ## system commands
 * menus and help<br/>
 `super space` - omarchy menu (launch anything, settings, install)<br/>
 `super alt space` - apps launcher<br/>
 `super k` - search all keybindings<br/>
+`super alt k` - search tmux keybindings, `super ctrl k` - search herdr keybindings<br/>
 `super shift k` - keybindings for the focused app (foot, chromium, omawrite, ...)<br/>
 `super escape` - system menu (lock, suspend, restart, shutdown)<br/>
 `super ctrl o` - toggle menu<br/>
@@ -162,7 +295,7 @@ This is a **snapshot from Omarchy 4.5.0 (2026-11-22)** and will go stale. For th
 `brightness keys` - brightness (`alt` = precise, `shift` = min/max, `ctrl` = keyboard backlight)<br/>
 `power key` - power menu<br/>
 
-* text cursor - emacs standard (bash readline, omarchy inputrc)<br/>
+## text cursor - emacs standard (bash readline, omarchy inputrc)
 `ctrl a` - go to beginning<br/>
 `ctrl e` - go to end<br/>
 `ctrl k` - delete text after cursor<br/>
@@ -173,130 +306,8 @@ This is a **snapshot from Omarchy 4.5.0 (2026-11-22)** and will go stale. For th
 `up` / `down` - history search matching what you've already typed (omarchy override)<br/>
 `tab` / `shift tab` - cycle completions forward / back (menu-complete)<br/>
 
-## terminal commands (foot)
-`ctrl shift c` - copy (or `super c`)<br/>
-`ctrl shift v` - paste (or `super v`)<br/>
-`ctrl shift r` - search scrollback<br/>
-`ctrl +` / `ctrl -` / `ctrl 0` - font bigger / smaller / reset<br/>
-`shift page up` / `shift page down` - scroll<br/>
-`ctrl shift n` - new terminal window in same directory<br/>
-`ctrl shift o` - url mode (pick a link with the keyboard)<br/>
-`ctrl shift u` - unicode input<br/>
-
-## tmux commands
-`super alt return` - open a terminal in tmux<br/>
-`ctrl space` - leader (`ctrl b` also works)<br/>
-`<leader> ?` - show tmux keybindings<br/>
-`<leader> q` - reload config<br/>
-
-* panes (no leader needed)<br/>
-`alt return` - split vertically (`<leader> h`)<br/>
-`alt shift return` - split horizontally (`<leader> v`)<br/>
-`alt escape` - kill pane (`<leader> x`)<br/>
-`ctrl alt arrow` - focus pane in that direction<br/>
-`ctrl alt shift arrow` - resize pane<br/>
-`<leader> z` - zoom pane (tmux default)<br/>
-
-* windows<br/>
-`<leader> c` - create window<br/>
-`<leader> r` - rename window<br/>
-`<leader> k` - kill window<br/>
-`alt 1..9` - switch to window n<br/>
-`alt left` / `alt right` - previous / next window<br/>
-`alt shift left` / `alt shift right` - move window left / right<br/>
-
-* sessions<br/>
-`<leader> C` - create session<br/>
-`<leader> R` - rename session<br/>
-`<leader> K` - kill session<br/>
-`<leader> P` / `<leader> N` or `alt up` / `alt down` - previous / next session<br/>
-`<leader> s` - session picker (tmux default)<br/>
-`<leader> d` - detach (tmux default)<br/>
-
-* copy mode (vi keys)<br/>
-`<leader> [` - enter copy mode<br/>
-`v` - begin selection<br/>
-`y` - copy selection and exit<br/>
-
-## herdr commands
-`super ctrl return` - open a terminal in herdr<br/>
-`ctrl space` - leader<br/>
-`<leader> ?` - help, `<leader> s` - settings, `<leader> q` - reload config, `<leader> d` - detach<br/>
-
-* workspaces<br/>
-`<leader> w` - workspace picker, `<leader> g` - goto<br/>
-`<leader> C` - new workspace, `<leader> G` - new git worktree<br/>
-`<leader> R` - rename workspace, `<leader> K` - close workspace<br/>
-`alt up` / `alt down` - previous / next workspace<br/>
-
-* tabs<br/>
-`<leader> c` - new tab, `<leader> r` - rename tab, `<leader> k` - close tab<br/>
-`alt left` / `alt right` - previous / next tab<br/>
-`alt shift left` / `alt shift right` - move tab<br/>
-`alt 1..9` - switch to tab n<br/>
-
-* panes<br/>
-`alt return` - split horizontal, `alt shift return` - split vertical<br/>
-`alt escape` - close pane<br/>
-`ctrl alt arrow` - focus pane, `ctrl alt shift arrow` - resize pane<br/>
-`<leader> tab` / `<leader> shift tab` - cycle panes, `<leader> ;` - last pane<br/>
-`<leader> z` - zoom, `<leader> b` - toggle sidebar<br/>
-`<leader> e` - edit scrollback, `<leader> [` - copy mode<br/>
-`ctrl v` - paste image to a remote session<br/>
-
-## vim commands
-`super shift n` - open nvim (LazyVim, via omarchy-nvim)<br/>
-`space` - leader. Press it and wait for which-key to list everything.<br/>
-6 modes of vim: https://www.geeksforgeeks.org/the-six-modes-of-vim-editor
-#### LazyVim essentials
-1. `space space` - find files
-2. `space /` - grep across the project
-3. `space e` - file explorer
-4. `space ,` - switch buffer
-5. `space g g` - lazygit
-6. `space c a` - code action, `g d` - go to definition, `K` - hover docs
-7. `space q q` - quit all
-#### navigating in normal mode
-1. gg - navigate to top
-2. shift + g - navigate to bottom
-3. 0 - beginning of line
-4. $ - end of line
-#### switch to insert mode from normal mode
-1. shift i - enter insert mode and move cursor to beginning of line
-2. shift a - enter insert mode and move cursor to end of line
-3. esc - move from insert mode back to normal mode.
-#### other normal mode commands
-1. `esc :` - for entering vim commands.
-2. `esc :wq` - escape write and quit
-3. ctrl v - enter visual block mode
-
-## chromium commands
-`super shift b` - open chromium. On linux, mac `command` becomes `ctrl`.
-* move between tabs<br/>
-`ctrl tab` / `ctrl shift tab` - next / previous tab<br/>
-`ctrl page down` / `ctrl page up` - next / previous tab (same thing)<br/>
-`ctrl 1..8` - jump to tab 1..8<br/>
-`ctrl 9` - jump to the last tab<br/>
-`ctrl shift a` - search open tabs by name<br/>
-`ctrl shift page down` / `ctrl shift page up` - move current tab right / left<br/>
-
-* open and close tabs<br/>
-`ctrl t` - new tab<br/>
-`ctrl w` - close tab<br/>
-`ctrl shift t` - reopen last closed tab<br/>
-`ctrl n` - new window, `ctrl shift n` - new incognito window<br/>
-
-* within a tab<br/>
-`ctrl l` - focus address bar<br/>
-`alt left` / `alt right` - back / forward<br/>
-`ctrl f` - find on page<br/>
-`ctrl r` - reload<br/>
-
-* gotcha<br/>
-`alt tab` is taken by hyprland (switches windows), so use `ctrl tab` for tabs.<br/>
-To move between chromium windows, use `alt tab` or `super arrow`.<br/>
-
 ## compose key (shift caps lock, then type the sequence)
+`super ctrl e` - emoji picker: search every emoji by name. The compose emoji below are quick keys for ten of them.<br/>
 `compose m s` 😄, `m c` 😂, `m l` 😍, `m h` ❤️, `m y` 👍, `m n` 👎, `m p` 🙏, `m o` 👌, `m x` 🎉, `m 1` 💯<br/>
 `compose space space` - em dash —<br/>
 `compose space n` / `compose space e` - your name / email, once you fill them in `~/.XCompose`<br/>
