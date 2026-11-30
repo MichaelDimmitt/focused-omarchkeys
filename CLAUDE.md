@@ -164,6 +164,11 @@ adds that bind to the foot and Chromium lists.
 
 ## Things learned the hard way
 
+- **Omarchy's menu can't wrap a row or show it in full on hover.** Every row is cut off
+  with "…" at the card's width (`Menu.qml`, `elide: Text.ElideRight`); hover only moves the
+  highlight. So `app-keybindings` sets `--width` from the longest row: about 10 menu units a
+  character plus 80 (the units grow with the font, like the text), at least 800, at most 90% of
+  the screen's logical width. Checked on a 1800-wide screen: a 124-character row fits at 1320.
 - **Qt 6 apps store QML zstd-compressed, not zlib.** Search the binary for the zstd magic
   `28 b5 2f fd` and decompress. Omarchy's own Qt apps each have a shortcuts window,
   each written differently: omawrite `{ key: "Ctrl+S", desc: "Save" }` (`ShortcutsDialog.qml`,
